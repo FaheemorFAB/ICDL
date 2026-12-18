@@ -1,0 +1,2054 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:icdl_mobile/core/constants/app_colors.dart';
+import 'package:icdl_mobile/core/services/excel_export_service.dart';
+import 'package:icdl_mobile/core/services/location_service.dart';
+import 'package:icdl_mobile/core/services/notification_service.dart';
+import 'package:icdl_mobile/core/services/supabase_service.dart';
+import 'package:icdl_mobile/core/widgets/editorial_ui.dart';
+import 'package:icdl_mobile/features/admin/admin_home_screen.dart';
+import 'package:icdl_mobile/features/landing/landing_screen.dart';
+import 'package:icdl_mobile/features/teacher/teacher_home_screen.dart';
+import 'package:icdl_mobile/main.dart';
+import 'package:icdl_mobile/models/attendance_record.dart';
+import 'package:icdl_mobile/models/campus.dart';
+import 'package:icdl_mobile/models/class_attendance_record.dart';
+import 'package:icdl_mobile/models/timetable_entry.dart';
+import 'package:icdl_mobile/models/user_profile.dart';
+import 'package:icdl_mobile/widgets/attendance_charts.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+
+  testWidgets('Web Landing Page loads, switches themes, and opens Login Screen tabs',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const IcdlAttendanceApp(showLandingPageOverride: true));
+    await tester.pump(const Duration(milliseconds: 1500)); // Advance through green splash screen
+    await tester.pumpAndSettle();
+
+    // Landing Page renders cleanly without extra portal buttons in Hero
+    expect(
+      find.text('Faculty Attendance &\nAcademic Oversight', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Teacher Portal'), findsNothing);
+    expect(find.text('Super Admin Console'), findsNothing);
+    expect(find.text('Access Portal'), findsOneWidget);
+    expect(find.text('Learn More'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Download for Android'), findsOneWidget);
+    expect(find.text('Web App for iOS'), findsOneWidget);
+
+    // Open and inspect iOS Web App guide modal
+    await tester.ensureVisible(find.text('iOS Web App Guide'));
+    await tester.tap(find.text('iOS Web App Guide'));
+    await tester.pumpAndSettle();
+    expect(find.text('iOS Web App (iPhone & iPad)'), findsOneWidget);
+    await tester.tap(find.text('Copy Link'));
+    await tester.pumpAndSettle();
+
+    // Toggle Dark Mode and back to Light Mode on Landing Page
+    await tester.ensureVisible(find.byTooltip('Switch to Dark Mode'));
+    await tester.tap(find.byTooltip('Switch to Dark Mode'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Switch to Light Mode'), findsOneWidget);
+    final scaffoldDark = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffoldDark.backgroundColor, AppColors.darkBackground);
+
+    await tester.tap(find.byTooltip('Switch to Light Mode'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Switch to Dark Mode'), findsOneWidget);
+
+    // Verify desktop layout (>= 900px) renders cleanly with scroll-based sections and no Next buttons
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Next:'), findsNothing);
+    await tester.ensureVisible(find.text('Download for Android'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download for Android'), findsOneWidget);
+    await tester.ensureVisible(find.text('PORTAL CAPABILITIES'));
+    await tester.pumpAndSettle();
+    expect(find.text('PORTAL CAPABILITIES'), findsOneWidget);
+
+    // Navigate from Landing Page to Login Screen via Sign In button
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ICDL Attendance Portal'), findsOneWidget);
+    expect(find.text('ID or Email'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Sign In as Teacher'), findsNothing);
+    expect(find.text('Super Admin'), findsNothing);
+    expect(find.text('Access Admin Console'), findsNothing);
+
+    // Navigate back to Landing Page
+    await tester.tap(find.byTooltip('Back to Home'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Faculty Attendance &\nAcademic Oversight', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
+  test('Haversine geofence distance calculation and accuracy target', () {
+    const campusLat = 34.0679323492155;
+    const campusLng = 74.79117616378346;
+
+    expect(LocationService.targetAccuracyMeters, 15.0);
+
+    // Exact center = 0m
+    final exactDist = LocationService.haversineDistanceMeters(
+      campusLat,
+      campusLng,
+      campusLat,
+      campusLng,
+    );
+    expect(exactDist, lessThan(0.01));
+
+    // ~22 meters north (~0.0002 deg lat) -> within 100m default geofence
+    final insideDist = LocationService.haversineDistanceMeters(
+      campusLat + 0.0002,
+      campusLng,
+      campusLat,
+      campusLng,
+    );
+    expect(insideDist, lessThanOrEqualTo(100.0));
+
+    // ~220 meters north (~0.002 deg lat) -> outside 100m geofence
+    final outsideDist = LocationService.haversineDistanceMeters(
+      campusLat + 0.002,
+      campusLng,
+      campusLat,
+      campusLng,
+    );
+    expect(outsideDist, greaterThan(100.0));
+  });
+
+  test('Core models serialize cleanly', () {
+    const campus = Campus.defaultCampus;
+    expect(campus.latitude, 0.0);
+    expect(campus.longitude, 0.0);
+    expect(campus.radiusMeters, 0.0);
+    final serverCampus = Campus.fromJson({
+      'id': Campus.defaultCampusId,
+      'name': 'ICDL Campus',
+      'latitude': 34.0679,
+      'longitude': 74.7912,
+      'radius_meters': 100.0,
+    });
+    expect(serverCampus.radiusMeters, 100.0);
+
+    final profile = UserProfile(
+      id: 'b668e358-46b3-4719-8e27-a229b794c8b1',
+      email: 'teacher2@icdl.org',
+      issuedId: 'T-1002',
+      fullName: 'Haziq',
+      role: UserRole.teacher,
+      department: 'Islamic Studies',
+      assignedClasses: const ['Al-Qur\'an & Tajweed'],
+    );
+    final roundtrip = UserProfile.fromJson(profile.toJson());
+    expect(roundtrip.issuedId, 'T-1002');
+    expect(roundtrip.role, UserRole.teacher);
+    expect(roundtrip.assignedClasses, ['Al-Qur\'an & Tajweed']);
+
+    final entry = TimetableEntry(
+      id: '11111111-1111-4111-8111-111111111111',
+      teacherId: profile.id,
+      teacherName: profile.fullName,
+      teacherIssuedId: profile.issuedId,
+      subjectName: 'Al-Qur\'an & Tajweed',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '08:30 AM',
+      endTime: '10:00 AM',
+      room: 'Main Darsgah',
+    );
+    final ttRoundtrip = TimetableEntry.fromJson(entry.toJson());
+    expect(ttRoundtrip.timeSlot, '08:30 AM - 10:00 AM');
+    expect(ttRoundtrip.room, 'Main Darsgah');
+
+    final lockedFromFlag = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-1',
+      'teacher_id': profile.id,
+      'date': '2026-12-04',
+      'status': 'A',
+      'is_admin_override': true,
+      'remarks': 'Verified absent',
+    });
+    expect(lockedFromFlag.isLockedByAdmin, isTrue);
+    expect(lockedFromFlag.overrideReasonText, 'Verified absent');
+
+    final lockedFromLegacyRemarks = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-2',
+      'teacher_id': profile.id,
+      'date': '2026-12-04',
+      'status': 'L',
+      'remarks': 'Admin Override: Approved medical leave',
+    });
+    expect(lockedFromLegacyRemarks.isLockedByAdmin, isTrue);
+    expect(lockedFromLegacyRemarks.overrideReasonText, 'Approved medical leave');
+
+    final unlockedSelfCheckIn = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-3',
+      'teacher_id': profile.id,
+      'date': '2026-12-04',
+      'status': 'P',
+      'remarks': 'GPS ±12m',
+    });
+    expect(unlockedSelfCheckIn.isLockedByAdmin, isFalse);
+  });
+
+  testWidgets('Teacher and Admin portals prompt Are you sure? before logging out',
+      (WidgetTester tester) async {
+    int logoutCount = 0;
+
+    final teacher = UserProfile(
+      id: 'teacher-test-id',
+      email: 'teacher@icdl.org',
+      issuedId: 'T-1001',
+      fullName: 'Ustadh Tariq Al-Mansoor',
+      role: UserRole.teacher,
+      department: 'Islamic Studies',
+      assignedClasses: const ['Al-Qur\'an & Tajweed'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          onLogout: () => logoutCount++,
+          isDarkMode: false,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Verify geofence meters remain hidden from teacher UI
+    expect(find.textContaining('geofence'), findsNothing);
+
+    // Tap AppBar Log Out -> Cancel should NOT log out
+    await tester.tap(find.byTooltip('Log Out'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Are you sure?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(logoutCount, 0);
+
+    // Open Drawer Sign Out -> Yes, Log Out should trigger onLogout
+    await tester.tap(find.byTooltip('Menu'));
+    for (int i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Sign Out'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Are you sure?'), findsOneWidget);
+    await tester.tap(find.text('Yes, Log Out'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(logoutCount, 1);
+
+    // Verify Admin Console Log Out confirmation too
+    final admin = UserProfile(
+      id: 'admin-test-id',
+      email: 'admin@icdl.org',
+      issuedId: 'ADMIN-001',
+      fullName: 'Super Admin',
+      role: UserRole.superAdmin,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminHomeScreen(
+          admin: admin,
+          onLogout: () => logoutCount++,
+          isDarkMode: false,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('Log Out'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Are you sure?'), findsOneWidget);
+    await tester.tap(find.text('Yes, Log Out'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(logoutCount, 2);
+  });
+
+  testWidgets('AttendanceAnalyticsPanel renders true counts, percentage, and switches ranges',
+      (WidgetTester tester) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final records = [
+      TeacherAttendanceRecord(
+        id: '1',
+        teacherId: 't1',
+        teacherName: 'Tariq',
+        teacherIssuedId: 'T-1001',
+        date: today,
+        status: AttendanceStatus.present,
+      ),
+      TeacherAttendanceRecord(
+        id: '2',
+        teacherId: 't1',
+        teacherName: 'Tariq',
+        teacherIssuedId: 'T-1001',
+        date: today.subtract(const Duration(days: 1)),
+        status: AttendanceStatus.absent,
+        isSyntheticAbsent: true,
+      ),
+      TeacherAttendanceRecord(
+        id: '3',
+        teacherId: 't1',
+        teacherName: 'Tariq',
+        teacherIssuedId: 'T-1001',
+        date: today.subtract(const Duration(days: 2)),
+        status: AttendanceStatus.leave,
+        leaveReason: 'Medical',
+      ),
+      TeacherAttendanceRecord(
+        id: '4',
+        teacherId: 't1',
+        teacherName: 'Tariq',
+        teacherIssuedId: 'T-1001',
+        date: today.subtract(const Duration(days: 3)),
+        status: AttendanceStatus.present,
+      ),
+    ];
+
+    int activeWindow = 7;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, setSt) => SingleChildScrollView(
+              child: AttendanceAnalyticsPanel(
+                records: records,
+                windowDays: activeWindow,
+                onWindowChanged: (d) => setSt(() => activeWindow = d),
+                isDarkMode: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Attendance Overview'), findsOneWidget);
+    expect(find.text('4 working days tracked'), findsOneWidget);
+    expect(find.text('50%'), findsNWidgets(2)); // Donut center + Present legend row
+    expect(find.text('25%'), findsNWidgets(2)); // Leave + Absent legend rows
+
+    await tester.tap(find.text('30D'));
+    await tester.pumpAndSettle();
+    expect(activeWindow, 30);
+
+    // Single tracked day must stay compact rather than stretching full width
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: AttendanceAnalyticsPanel(
+                records: [records.first],
+                windowDays: 14,
+                onWindowChanged: (_) {},
+                isDarkMode: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 working day tracked'), findsOneWidget);
+    final singleBarRect = tester.getSize(
+      find.descendant(
+        of: find.byKey(const ValueKey('timeline-bar-0')),
+        matching: find.byType(AnimatedContainer),
+      ),
+    );
+    expect(singleBarRect.width, lessThanOrEqualTo(24.0));
+  });
+
+  test('NotificationService computes proximity thresholds and tracks unread inbox items', () async {
+    final notifications = NotificationService();
+    await notifications.stopAll();
+
+    const smallCampus = Campus(
+      id: 'c1',
+      name: 'ICDL Main',
+      latitude: 34.0679,
+      longitude: 74.7912,
+      radiusMeters: 25.0,
+    );
+    expect(NotificationService.proximityThresholdMeters(smallCampus), 150.0);
+    expect(NotificationService.isWithinProximity(120.0, smallCampus), isTrue);
+    expect(NotificationService.isWithinProximity(155.0, smallCampus), isFalse);
+
+    const largeCampus = Campus(
+      id: 'c2',
+      name: 'ICDL Annex',
+      latitude: 34.0679,
+      longitude: 74.7912,
+      radiusMeters: 220.0,
+    );
+    expect(NotificationService.proximityThresholdMeters(largeCampus), 220.0);
+    expect(NotificationService.isWithinProximity(210.0, largeCampus), isTrue);
+
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 'n1',
+        kind: NotificationKind.attendance,
+        title: 'Attendance Marked — Tariq',
+        body: 'Marked Present at 9:05 AM.',
+        timestamp: DateTime(2026, 12, 5, 9, 5),
+        teacherId: 't1',
+      ),
+    );
+    expect(notifications.inbox.value.length, 1);
+    expect(notifications.unreadCount.value, 1);
+
+    notifications.markAllRead();
+    expect(notifications.unreadCount.value, 0);
+    expect(notifications.inbox.value.first.isRead, isTrue);
+
+    notifications.clearInbox();
+    expect(notifications.inbox.value, isEmpty);
+  });
+
+  testWidgets('Mobile APK skips Website Landing Page and opens Login Screen directly',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const IcdlAttendanceApp());
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Faculty Attendance & Academic Oversight'), findsNothing);
+    expect(find.text('Download for Android'), findsNothing);
+    expect(find.byTooltip('Back to Home'), findsNothing);
+    expect(find.text('ICDL Attendance Portal'), findsOneWidget);
+    expect(find.text('ID or Email'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.text('Sign In as Teacher'), findsNothing);
+    expect(find.text('Teacher'), findsNothing);
+    expect(find.text('Super Admin'), findsNothing);
+  });
+
+  test('Leave requests remain Absent until approved by Super Admin', () {
+    final pendingRecord = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-1',
+      'teacher_id': 't1',
+      'date': '2026-12-06',
+      'status': 'A',
+      'leave_status': 'pending',
+      'leave_reason': 'Family Emergency',
+      'remarks': 'Leave Pending Approval: Family Emergency',
+    });
+    expect(pendingRecord.status, AttendanceStatus.absent);
+    expect(pendingRecord.isLeavePending, isTrue);
+    expect(pendingRecord.isLeaveApproved, isFalse);
+
+    final approvedRecord = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-1',
+      'teacher_id': 't1',
+      'date': '2026-12-06',
+      'status': 'L',
+      'leave_status': 'approved',
+      'leave_reason': 'Family Emergency',
+      'is_admin_override': true,
+      'remarks': 'Admin Override: Leave approved (Family Emergency)',
+    });
+    expect(approvedRecord.status, AttendanceStatus.leave);
+    expect(approvedRecord.isLeavePending, isFalse);
+    expect(approvedRecord.isLeaveApproved, isTrue);
+    expect(approvedRecord.isLockedByAdmin, isTrue);
+
+    final declinedRecord = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-1',
+      'teacher_id': 't1',
+      'date': '2026-12-06',
+      'status': 'A',
+      'leave_status': 'declined',
+      'leave_reason': 'Personal',
+      'is_admin_override': true,
+      'remarks': 'Admin Override: Leave declined (Personal)',
+    });
+    expect(declinedRecord.status, AttendanceStatus.absent);
+    expect(declinedRecord.isLeavePending, isFalse);
+    expect(declinedRecord.isLeaveDeclined, isTrue);
+  });
+
+  testWidgets('EditorialLeaveRequestRow renders pending state and Approve/Decline actions without pills',
+      (WidgetTester tester) async {
+    bool approvedCalled = false;
+    bool declinedCalled = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: EditorialLeaveRequestRow(
+              teacherName: 'Ustadh Tariq Al-Mansoor',
+              teacherId: 'T-1001',
+              reason: 'Family Emergency',
+              onApprove: () => approvedCalled = true,
+              onDecline: () => declinedCalled = true,
+              isDark: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ustadh Tariq Al-Mansoor'), findsOneWidget);
+    expect(find.text('T-1001 · Family Emergency'), findsOneWidget);
+    expect(find.text('Pending approval'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Decline'), findsOneWidget);
+
+    await tester.tap(find.text('Approve'));
+    await tester.pump();
+    expect(approvedCalled, isTrue);
+
+    await tester.tap(find.text('Decline'));
+    await tester.pump();
+    expect(declinedCalled, isTrue);
+  });
+
+  testWidgets('TeacherHomeScreen switches across Today, Schedule, and History without pills or geofence copy', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const teacher = UserProfile(
+      id: 'teacher-verify-1',
+      issuedId: 'T-1001',
+      email: 'tariq@icdl.edu',
+      fullName: 'Ustadh Tariq Al-Mansoor',
+      role: UserRole.teacher,
+      department: 'Computer Science',
+      assignedClasses: ['Computer Essentials'],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(EditorialBottomNav), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+    expect(find.textContaining('geofence', findRichText: true), findsNothing);
+    expect(find.text('ICDL'), findsOneWidget);
+    expect(find.text('Ustadh Tariq Al-Mansoor'), findsOneWidget);
+    expect(find.text('T-1001 · Computer Science'), findsOneWidget);
+    expect(find.text('Not marked yet'), findsNothing);
+    expect(find.text('Tap to\nmark present'), findsNothing);
+    expect(find.text('No shifts scheduled today'), findsOneWidget);
+    expect(find.text('View full schedule'), findsOneWidget);
+    expect(find.text("Can't make it today?"), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('Full schedule'), findsOneWidget);
+
+    await tester.ensureVisible(find.text("Can't make it today?"));
+    await tester.tap(find.text("Can't make it today?"));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Request leave'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Write your reason for leave...'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Verify notification sheet hugs content height cleanly and has a Back button
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('No alerts yet'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    final teacherSheetTop = tester.getTopLeft(find.text('Notifications')).dy;
+    expect(teacherSheetTop, greaterThan(300));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('No alerts yet'), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(EditorialBottomNav),
+        matching: find.text('Schedule'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+    expect(find.textContaining('geofence', findRichText: true), findsNothing);
+    expect(find.text('No classes scheduled.'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(EditorialBottomNav),
+        matching: find.text('History'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+    expect(find.textContaining('geofence', findRichText: true), findsNothing);
+    expect(find.text('No attendance records yet.'), findsOneWidget);
+  });
+
+  testWidgets('AdminHomeScreen switches across all 7 desktop sections cleanly without pills', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const admin = UserProfile(
+      id: 'admin-verify-1',
+      email: 'admin@icdl.edu',
+      fullName: 'ICDL Super Admin',
+      role: UserRole.superAdmin,
+      department: 'Administration',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminHomeScreen(
+          admin: admin,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Attendance'), findsWidgets);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+
+    final sections = <MapEntry<String, String>>[
+      const MapEntry('Shifts', 'Assign Shift'),
+      const MapEntry('Subjects', 'Subjects'),
+      const MapEntry('Staff', 'Add Staff'),
+      const MapEntry('Records', 'Records'),
+      const MapEntry('Geofence', 'Geofence'),
+      const MapEntry('Audit Log', 'Audit Log'),
+    ];
+
+    for (final entry in sections) {
+      await tester.tap(find.text(entry.key).first);
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text(entry.value), findsWidgets);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(FilterChip), findsNothing);
+    }
+
+    await tester.tap(find.byTooltip('Live Alerts'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Live Attendance Alerts'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    final adminSheetTop = tester.getTopLeft(find.text('Live Attendance Alerts')).dy;
+    expect(adminSheetTop, greaterThan(300));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Live Attendance Alerts'), findsNothing);
+  });
+
+  test('Past dates before faculty creation never generate synthetic Absent records', () {
+    final teacher = UserProfile(
+      id: 'new-teacher-1',
+      issuedId: 'T-1010',
+      email: 'haziq@icdl.org',
+      fullName: 'Haziq',
+      role: UserRole.teacher,
+      createdAt: DateTime(2026, 12, 6, 10, 0),
+    );
+    final dec6 = DateTime(2026, 12, 6);
+    final dec8 = DateTime(2026, 12, 8);
+
+    // Dates before Dec 6 creation must NEVER mark Haziq absent
+    expect(
+      SupabaseService.shouldSynthesizeAbsentForDate(
+        teacher: teacher,
+        targetDate: DateTime(2026, 12, 5),
+        today: dec6,
+      ),
+      isFalse,
+    );
+    expect(
+      SupabaseService.shouldSynthesizeAbsentForDate(
+        teacher: teacher,
+        targetDate: DateTime(2026, 12, 1),
+        today: dec8,
+      ),
+      isFalse,
+    );
+    // Join date and subsequent working days up to today are valid
+    expect(
+      SupabaseService.shouldSynthesizeAbsentForDate(
+        teacher: teacher,
+        targetDate: DateTime(2026, 12, 6),
+        today: dec8,
+      ),
+      isTrue,
+    );
+    expect(
+      SupabaseService.shouldSynthesizeAbsentForDate(
+        teacher: teacher,
+        targetDate: DateTime(2026, 12, 7),
+        today: dec8,
+      ),
+      isTrue,
+    );
+    // Future dates must return false
+    expect(
+      SupabaseService.shouldSynthesizeAbsentForDate(
+        teacher: teacher,
+        targetDate: DateTime(2026, 12, 9),
+        today: dec8,
+      ),
+      isFalse,
+    );
+    // Missing createdAt never backfills past dates
+    const noDateTeacher = UserProfile(
+      id: 'legacy-1',
+      fullName: 'Legacy',
+      role: UserRole.teacher,
+    );
+    expect(
+      SupabaseService.shouldSynthesizeAbsentForDate(
+        teacher: noDateTeacher,
+        targetDate: DateTime(2026, 12, 5),
+        today: dec6,
+      ),
+      isFalse,
+    );
+  });
+
+  test('Role-based notifications disable proximity and isolate Teacher class alerts from Super Admin attendance/leave alerts', () async {
+    SharedPreferences.setMockInitialValues({});
+    final notifications = NotificationService();
+    await notifications.stopAll();
+
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.proximity, UserRole.teacher), isFalse);
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.classAssigned, UserRole.teacher), isTrue);
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.attendance, UserRole.teacher), isFalse);
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.leave, UserRole.teacher), isFalse);
+
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.attendance, UserRole.superAdmin), isTrue);
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.leave, UserRole.superAdmin), isTrue);
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.proximity, UserRole.superAdmin), isFalse);
+    expect(NotificationService.isKindAllowedForRole(NotificationKind.classAssigned, UserRole.superAdmin), isFalse);
+
+    await notifications.beginSession(role: UserRole.teacher, userId: 't-notif-1');
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 't-blocked-att',
+        kind: NotificationKind.attendance,
+        title: 'Attendance Marked — Someone',
+        body: 'Should not reach teacher',
+        timestamp: DateTime(2026, 12, 6, 9, 0),
+      ),
+    );
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 't-blocked-leave',
+        kind: NotificationKind.leave,
+        title: 'Leave Request — Someone',
+        body: 'Should not reach teacher',
+        timestamp: DateTime(2026, 12, 6, 9, 5),
+      ),
+    );
+    expect(notifications.inbox.value, isEmpty);
+
+    const tt1 = TimetableEntry(
+      id: 'tt-1',
+      teacherId: 't-notif-1',
+      teacherName: 'Ustadh Zayd',
+      subjectName: 'Fiqh',
+      dayOfWeek: 'Mon',
+      startTime: '09:00 AM',
+      endTime: '10:00 AM',
+      room: 'Room 1',
+    );
+    const tt2 = TimetableEntry(
+      id: 'tt-2',
+      teacherId: 't-notif-1',
+      teacherName: 'Ustadh Zayd',
+      subjectName: 'Hadith',
+      dayOfWeek: 'Wed',
+      startTime: '11:00 AM',
+      endTime: '12:00 PM',
+      room: 'Room 2',
+    );
+
+    // First load seeds baseline silently without retrospective alerts
+    final baselineDiff = await notifications.evaluateTeacherAssignments(
+      teacherId: 't-notif-1',
+      currentTimetable: const [tt1],
+      currentSubjects: const ['Fiqh'],
+    );
+    expect(baselineDiff.hasChanges, isFalse);
+    expect(notifications.inbox.value, isEmpty);
+
+    // Assigning a new class + new subject notifies the teacher
+    final addedDiff = await notifications.evaluateTeacherAssignments(
+      teacherId: 't-notif-1',
+      currentTimetable: const [tt1, tt2],
+      currentSubjects: const ['Fiqh', 'Hadith', 'Tajweed'],
+    );
+    expect(addedDiff.addedClasses.length, 1);
+    expect(addedDiff.addedSubjects, const ['Tajweed']);
+    expect(notifications.inbox.value.length, 2);
+    expect(notifications.inbox.value.every((n) => n.kind == NotificationKind.classAssigned), isTrue);
+
+    // Updating a scheduled time/room emits schedule update
+    final updatedDiff = await notifications.evaluateTeacherAssignments(
+      teacherId: 't-notif-1',
+      currentTimetable: [tt1.copyWith(room: 'Hall A'), tt2],
+      currentSubjects: const ['Fiqh', 'Hadith', 'Tajweed'],
+    );
+    expect(updatedDiff.updatedClasses.length, 1);
+    expect(notifications.inbox.value.first.title, 'Schedule Updated — Fiqh');
+
+    // Switching to Super Admin clears teacher items and blocks teacher-only kinds
+    await notifications.beginSession(role: UserRole.superAdmin, userId: 'admin-1');
+    expect(notifications.inbox.value, isEmpty);
+    expect(notifications.unreadCount.value, 0);
+
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 'admin-blocked-prox',
+        kind: NotificationKind.proximity,
+        title: 'Near Campus',
+        body: 'Should not reach admin',
+        timestamp: DateTime(2026, 12, 6, 9, 10),
+      ),
+    );
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 'admin-blocked-class',
+        kind: NotificationKind.classAssigned,
+        title: 'Class Assigned',
+        body: 'Should not reach admin',
+        timestamp: DateTime(2026, 12, 6, 9, 11),
+      ),
+    );
+    expect(notifications.inbox.value, isEmpty);
+
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 'admin-ok-att',
+        kind: NotificationKind.attendance,
+        title: 'Attendance Marked — Ustadh Zayd',
+        body: 'Marked Present at 9:12 AM.',
+        timestamp: DateTime(2026, 12, 6, 9, 12),
+      ),
+    );
+    notifications.pushInboxItem(
+      AppNotificationItem(
+        id: 'admin-ok-leave',
+        kind: NotificationKind.leave,
+        title: 'Leave Request — Ustadh Zayd',
+        body: 'Leave requested (Medical) at 9:15 AM.',
+        timestamp: DateTime(2026, 12, 6, 9, 15),
+      ),
+    );
+    expect(notifications.inbox.value.length, 2);
+    expect(notifications.unreadCount.value, 2);
+
+    await notifications.stopAll();
+    expect(notifications.inbox.value, isEmpty);
+    expect(notifications.unreadCount.value, 0);
+  });
+
+  test('Class-time reminder parser, lead window, leave suppression, dedup, and role isolation', () async {
+    SharedPreferences.setMockInitialValues({});
+    final notifications = NotificationService();
+    await notifications.stopAll();
+
+    // Weekday group parsing
+    expect(
+      NotificationService.parseWeekdays('Monday - Thursday'),
+      equals({DateTime.monday, DateTime.tuesday, DateTime.wednesday, DateTime.thursday}),
+    );
+    expect(
+      NotificationService.parseWeekdays('Friday & Saturday'),
+      equals({DateTime.friday, DateTime.saturday}),
+    );
+    expect(
+      NotificationService.parseWeekdays('Saturday & Sunday'),
+      equals({DateTime.saturday, DateTime.sunday}),
+    );
+    expect(
+      NotificationService.parseWeekdays('Daily'),
+      equals({1, 2, 3, 4, 5, 6, 7}),
+    );
+    expect(NotificationService.parseWeekdays('Wed'), equals({DateTime.wednesday}));
+
+    // Time-of-day parsing (12h AM/PM and 24h)
+    expect(NotificationService.parseTimeOfDay('09:00 AM'), equals((hour: 9, minute: 0)));
+    expect(NotificationService.parseTimeOfDay('02:15 PM'), equals((hour: 14, minute: 15)));
+    expect(NotificationService.parseTimeOfDay('12:00 PM'), equals((hour: 12, minute: 0)));
+    expect(NotificationService.parseTimeOfDay('12:30 AM'), equals((hour: 0, minute: 30)));
+    expect(NotificationService.parseTimeOfDay('14:30'), equals((hour: 14, minute: 30)));
+
+    const monThuClass = TimetableEntry(
+      id: 'tt-mon-thu',
+      teacherId: 't-rem-1',
+      teacherName: 'Ustadh Zayd',
+      subjectName: 'Aqeedah',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '09:00 AM',
+      endTime: '10:00 AM',
+      room: 'Room 101',
+    );
+    const friSatClass = TimetableEntry(
+      id: 'tt-fri-sat',
+      teacherId: 't-rem-1',
+      teacherName: 'Ustadh Zayd',
+      subjectName: 'Tajweed',
+      dayOfWeek: 'Friday & Saturday',
+      startTime: '02:15 PM',
+      endTime: '03:15 PM',
+      room: 'Hall B',
+    );
+    final schedule = [monThuClass, friSatClass];
+
+    // Monday 2026-12-07: outside/inside 15-minute pre-class lead window
+    expect(
+      NotificationService.findDueClassReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 8, 44),
+      ),
+      isEmpty,
+    );
+    expect(
+      NotificationService.findDueClassReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 8, 45),
+      ).map((e) => e.id),
+      equals(['tt-mon-thu']),
+    );
+    expect(
+      NotificationService.findDueClassReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 0),
+      ).map((e) => e.id),
+      equals(['tt-mon-thu']),
+    );
+    expect(
+      NotificationService.findDueClassReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 2),
+      ),
+      isEmpty,
+    );
+
+    // Check-Out reminders only fire for checked-in classes near end_time (not unchecked or checked out)
+    expect(
+      NotificationService.findDueClassCheckoutReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 56),
+        checkedInEntryIds: const {},
+      ),
+      isEmpty,
+    );
+    expect(
+      NotificationService.findDueClassCheckoutReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 56),
+        checkedInEntryIds: const {'tt-mon-thu'},
+        checkedOutEntryIds: const {'tt-mon-thu'},
+      ),
+      isEmpty,
+    );
+    expect(
+      NotificationService.findDueClassCheckoutReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 49),
+        checkedInEntryIds: const {'tt-mon-thu'},
+      ),
+      isEmpty,
+    );
+    expect(
+      NotificationService.findDueClassCheckoutReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 51),
+        checkedInEntryIds: const {'tt-mon-thu'},
+      ).map((e) => e.id),
+      equals(['tt-mon-thu']),
+    );
+    expect(
+      NotificationService.findDueClassCheckoutReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 7, 9, 56),
+        checkedInEntryIds: const {'tt-mon-thu'},
+      ).map((e) => e.id),
+      equals(['tt-mon-thu']),
+    );
+
+    // Friday 2026-12-11 matches Friday & Saturday class at 02:06 PM
+    expect(
+      NotificationService.findDueClassReminders(
+        timetable: schedule,
+        now: DateTime(2026, 12, 11, 14, 6),
+      ).map((e) => e.id),
+      equals(['tt-fri-sat']),
+    );
+
+    await notifications.beginSession(role: UserRole.teacher, userId: 't-rem-1');
+
+    // Leave today suppresses upcoming class reminders
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 't-rem-1',
+      timetable: schedule,
+      onLeaveToday: true,
+      nowOverride: DateTime(2026, 12, 7, 8, 52),
+    );
+    expect(notifications.inbox.value, isEmpty);
+
+    // Working day emits single -15m reminder and deduplicates per day
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 't-rem-1',
+      timetable: schedule,
+      onLeaveToday: false,
+      nowOverride: DateTime(2026, 12, 7, 8, 48),
+    );
+    expect(notifications.inbox.value.length, 1);
+    expect(notifications.inbox.value.first.kind, NotificationKind.classAssigned);
+    expect(notifications.inbox.value.first.title, 'Shift Starting in 15m — Aqeedah');
+    expect(notifications.inbox.value.first.body, contains('Room 101'));
+
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 't-rem-1',
+      timetable: schedule,
+      onLeaveToday: false,
+      nowOverride: DateTime(2026, 12, 7, 8, 55),
+    );
+    expect(notifications.inbox.value.length, 1);
+
+    // Check-in-only mode: no check-out reminder fires at end-of-shift
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 't-rem-1',
+      timetable: schedule,
+      onLeaveToday: false,
+      checkedInEntryIds: const {'tt-mon-thu'},
+      nowOverride: DateTime(2026, 12, 7, 9, 58),
+    );
+    expect(notifications.inbox.value.length, 1);
+
+    // Manager role receives -15m shift reminders identically to Teacher
+    await notifications.beginSession(role: UserRole.manager, userId: 'mgr-rem-1');
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 'mgr-rem-1',
+      timetable: [schedule.first.copyWith(teacherId: 'mgr-rem-1')],
+      onLeaveToday: false,
+      nowOverride: DateTime(2026, 12, 7, 8, 48),
+    );
+    expect(notifications.inbox.value.length, 1);
+    expect(notifications.inbox.value.first.title, 'Shift Starting in 15m — Aqeedah');
+
+    // Role isolation: Super Admin never receives staff shift reminders
+    await notifications.beginSession(role: UserRole.superAdmin, userId: 'admin-1');
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 't-rem-1',
+      timetable: schedule,
+      onLeaveToday: false,
+      nowOverride: DateTime(2026, 12, 11, 14, 6),
+    );
+    expect(notifications.inbox.value, isEmpty);
+
+    await notifications.stopAll();
+  });
+
+  test('DevicePushEnvironment routes HMS on non-GMS Huawei/Honor and FCM otherwise', () {
+    const fallback = DevicePushEnvironment.fallback();
+    expect(fallback.isHuaweiOrHonor, isFalse);
+    expect(fallback.hasGms, isTrue);
+    expect(fallback.canScheduleExactAlarms, isTrue);
+    expect(fallback.ignoringBatteryOptimizations, isTrue);
+    expect(fallback.preferredAndroidPushProvider, 'fcm');
+
+    final huaweiNoGms = DevicePushEnvironment.fromMap(<String, dynamic>{
+      'manufacturer': 'HUAWEI',
+      'isHuaweiOrHonor': true,
+      'hasGms': false,
+      'canScheduleExactAlarms': false,
+      'ignoringBatteryOptimizations': false,
+    });
+    expect(huaweiNoGms.isHuaweiOrHonor, isTrue);
+    expect(huaweiNoGms.hasGms, isFalse);
+    expect(huaweiNoGms.canScheduleExactAlarms, isFalse);
+    expect(huaweiNoGms.ignoringBatteryOptimizations, isFalse);
+    expect(huaweiNoGms.preferredAndroidPushProvider, 'hms');
+
+    final androidGms = DevicePushEnvironment.fromMap(<String, dynamic>{
+      'manufacturer': 'samsung',
+      'isHuaweiOrHonor': false,
+      'hasGms': true,
+      'canScheduleExactAlarms': true,
+      'ignoringBatteryOptimizations': false,
+    });
+    expect(androidGms.preferredAndroidPushProvider, 'fcm');
+  });
+
+  testWidgets('TeacherHomeScreen circular shift UI shows red before check-in, green after, and Teacher badge on 393x852',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const teacher = UserProfile(
+      id: 'teacher-3e-1',
+      issuedId: 'T-1001',
+      email: 'tariq@icdl.edu',
+      fullName: 'Ustadh Tariq Al-Mansoor',
+      role: UserRole.teacher,
+      department: 'Islamic Studies',
+      assignedClasses: ['Fajr', 'Asr'],
+    );
+
+    final dayNow = DateTime(2026, 12, 7, 12, 28); // Monday 12:28 PM
+    const c1 = TimetableEntry(
+      id: 'cls-1',
+      teacherId: 'teacher-3e-1',
+      teacherName: 'Ustadh Tariq Al-Mansoor',
+      subjectName: 'Fajr Session',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '09:00 AM',
+      endTime: '10:30 AM',
+      room: 'Main Darsgah',
+    );
+    const c2 = TimetableEntry(
+      id: 'cls-2',
+      teacherId: 'teacher-3e-1',
+      teacherName: 'Ustadh Tariq Al-Mansoor',
+      subjectName: 'Asr Prep',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '11:00 AM',
+      endTime: '12:30 PM',
+      room: 'Room 2',
+    );
+    const c3 = TimetableEntry(
+      id: 'cls-3',
+      teacherId: 'teacher-3e-1',
+      teacherName: 'Ustadh Tariq Al-Mansoor',
+      subjectName: 'Maghrib Class',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '05:30 PM',
+      endTime: '08:00 PM',
+      room: 'Hall B',
+    );
+
+    final att1 = ClassAttendanceRecord(
+      id: 'ca-1',
+      timetableEntryId: 'cls-1',
+      teacherId: 'teacher-3e-1',
+      subjectName: 'Fajr Session',
+      room: 'Main Darsgah',
+      date: DateTime(2026, 12, 7),
+      scheduledStart: '09:00 AM',
+      scheduledEnd: '10:30 AM',
+      scheduledStartMinutes: 540,
+      scheduledEndMinutes: 630,
+      status: ClassAttendanceStatus.present,
+      checkInTime: DateTime(2026, 12, 7, 8, 51),
+    );
+
+    // Pure slot evaluator checks: Check-In marks Present directly (no checkout needed)
+    final eval1 = TeacherHomeScreen.evaluateClassSlot(entry: c1, record: att1, now: dayNow);
+    final eval2 = TeacherHomeScreen.evaluateClassSlot(entry: c2, record: null, now: dayNow);
+    final eval3 = TeacherHomeScreen.evaluateClassSlot(entry: c3, record: null, now: dayNow);
+    expect(eval1.phase, ClassShiftPhase.present);
+    expect(eval2.phase, ClassShiftPhase.checkinOpen);
+    expect(eval2.actionType, 'CHECK_IN');
+    expect(eval2.badgeLabel, 'Late');
+    expect(eval3.phase, ClassShiftPhase.upcoming);
+    expect(eval3.badgeLabel, 'Upcoming');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          onLogout: () {},
+          isDarkMode: true,
+          onToggleTheme: () {},
+          initialTimetableOverride: const [c1, c2, c3],
+          initialClassAttendanceOverride: [att1],
+          clockNowOverride: dayNow,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(EditorialBottomNav), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+    expect(find.textContaining('geofence', findRichText: true), findsNothing);
+    expect(find.byType(EditorialRoleBadge), findsAtLeastNWidgets(1));
+    expect(find.text('T'), findsAtLeastNWidgets(1));
+
+    expect(find.text("Today's Shifts (3)"), findsOneWidget);
+    expect(find.text('1 / 3 Present'), findsOneWidget);
+    expect(find.text('Tap to\ncheck in'), findsOneWidget);
+    expect(find.text('Due Out'), findsNothing);
+    expect(find.text('Check Out'), findsNothing);
+
+    // Tapping a marked shift switches hero circle to green Present state
+    await tester.ensureVisible(find.text('Fajr Session').first);
+    await tester.tap(find.text('Fajr Session').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Present'), findsAtLeastNWidgets(1));
+  });
+
+  test('Closed-app Web Push VAPID key & Android alarm bridge helpers validate cleanly', () async {
+    final normalized = base64Url.normalize(NotificationService.webPushVapidPublicKey);
+    final rawPubKey = base64Url.decode(normalized);
+    expect(rawPubKey.length, 65);
+    expect(rawPubKey.first, 0x04);
+
+    final svc = NotificationService();
+    expect(svc.isWebStandalonePwa, isFalse);
+    expect(svc.isWebPushAvailable, isFalse);
+    expect(await svc.canScheduleExactAlarms(), isTrue);
+    expect(await svc.hasActiveWebPushSubscription(), isFalse);
+  });
+
+  testWidgets('This week 7 weekday buttons are clickable and update preview classes + shift selection',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const teacher = UserProfile(
+      id: 'teacher-week-1',
+      issuedId: 'T-1002',
+      email: 'haziq@icdl.org',
+      fullName: 'Haziq',
+      role: UserRole.teacher,
+      department: 'Islamic Studies',
+      assignedClasses: ['Arabic Language & Grammar', 'Evening Fiqh'],
+    );
+
+    final monMorning = DateTime(2026, 12, 7, 8, 50); // Monday
+    const monThuSlot = TimetableEntry(
+      id: 'wk-mon-thu',
+      teacherId: 'teacher-week-1',
+      teacherName: 'Haziq',
+      subjectName: 'Arabic Language & Grammar',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '09:00 AM',
+      endTime: '10:30 AM',
+      room: 'Main Darsgah',
+    );
+    const friSatEvening = TimetableEntry(
+      id: 'wk-fri-sat',
+      teacherId: 'teacher-week-1',
+      teacherName: 'Haziq',
+      subjectName: 'Evening Fiqh',
+      dayOfWeek: 'Friday & Saturday',
+      startTime: '05:45 PM',
+      endTime: '07:00 PM',
+      room: 'Hall A',
+    );
+    const monEveningSlot = TimetableEntry(
+      id: 'wk-mon-eve',
+      teacherId: 'teacher-week-1',
+      teacherName: 'Haziq',
+      subjectName: 'Tafseer Session',
+      dayOfWeek: 'Monday',
+      startTime: '05:45 PM',
+      endTime: '07:00 PM',
+      room: 'Room 2',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+          initialTimetableOverride: const [monThuSlot, monEveningSlot, friSatEvening],
+          clockNowOverride: monMorning,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Selecting a shift inline in Today's Shifts updates the Hero circle card
+    await tester.ensureVisible(find.text('Tafseer Session').first);
+    await tester.tap(find.text('Tafseer Session').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Not Open'), findsOneWidget);
+
+    // Clicking Fri (11) in "This week" previews Friday & Saturday evening class
+    await tester.ensureVisible(find.text('Fri'));
+    await tester.tap(find.text('Fri'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Evening Fiqh'), findsOneWidget);
+    expect(find.text('05:45 PM – 07:00 PM · Hall A'), findsOneWidget);
+
+    // Clicking Sun (13) in "This week" shows empty Sunday message
+    await tester.ensureVisible(find.text('Sun'));
+    await tester.tap(find.text('Sun'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('No classes scheduled on Sunday.'), findsOneWidget);
+
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+  });
+
+  testWidgets('Admin Allot Class Shift sheet provides Shift Presets, Weekday toggles, and Visual Time Picker',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const admin = UserProfile(
+      id: 'admin-form-1',
+      email: 'admin@icdl.edu',
+      fullName: 'ICDL Super Admin',
+      role: UserRole.superAdmin,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminHomeScreen(
+          admin: admin,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Open mobile drawer and go to Shifts
+    await tester.tap(find.byTooltip('Open Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Shifts').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    // Open Assign Shift bottom sheet
+    await tester.tap(find.text('Assign Shift'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Assign Shift'), findsWidgets);
+    await tester.ensureVisible(find.text('Fajr · 04:00 AM'));
+    expect(find.text('Fajr · 04:00 AM'), findsOneWidget);
+    expect(find.text('Asr · 03:00 PM'), findsOneWidget);
+    expect(find.text('Maghrib · 05:30 PM'), findsOneWidget);
+
+    // Apply Asr Shift preset
+    await tester.tap(find.text('Asr · 03:00 PM'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('03:00 PM'), findsOneWidget);
+    expect(find.text('05:30 PM'), findsOneWidget);
+    expect(find.text('2h 30m'), findsOneWidget);
+
+    // Apply Fri–Sat day preset
+    await tester.ensureVisible(find.text('Fri–Sat').last);
+    await tester.tap(find.text('Fri–Sat').last);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Friday & Saturday'), findsOneWidget);
+
+    // Open Visual Time Picker for Start Time
+    await tester.ensureVisible(find.text('03:00 PM').last);
+    await tester.tap(find.text('03:00 PM').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Shift Start Time'), findsOneWidget);
+    await tester.tap(find.text('04:00 AM'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Set Time · 04:00 AM'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('04:00 AM'), findsOneWidget);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
+  });
+
+  testWidgets('Responsive layouts render without Active pill or overflow at 320px compact mobile and 768px tablet',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    const teacher = UserProfile(
+      id: 'teacher-resp-1',
+      issuedId: 'T-1001',
+      email: 'faheem@icdl.edu',
+      fullName: 'Faheem Ahmad Bhat',
+      role: UserRole.teacher,
+      department: 'SDE',
+    );
+    const slot = TimetableEntry(
+      id: 'resp-slot-1',
+      teacherId: 'teacher-resp-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      subjectName: 'Arabic Language & Grammar',
+      dayOfWeek: 'Friday & Saturday',
+      startTime: '06:00 PM',
+      endTime: '07:00 PM',
+      room: 'Main Darsgah',
+    );
+
+    // 1. Ultra-compact mobile (320x680)
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+          initialTimetableOverride: const [slot],
+          clockNowOverride: DateTime(2026, 12, 11, 14, 0), // Friday
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('0 Active'), findsNothing);
+    expect(find.textContaining('when ICDL is closed'), findsNothing);
+    expect(find.text('Faheem Ahmad Bhat'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+
+    // 2. Tablet width (768x1024) for Admin Geofence + Summary Metric
+    tester.view.physicalSize = const Size(768, 1024);
+    const admin = UserProfile(
+      id: 'admin-resp-1',
+      email: 'admin@icdl.edu',
+      fullName: 'Super Admin',
+      role: UserRole.superAdmin,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminHomeScreen(
+          admin: admin,
+          onLogout: () {},
+          isDarkMode: true,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Attendance'), findsWidgets);
+
+    // Compact 320px Admin Geofence tab (stacked Latitude / Longitude)
+    tester.view.physicalSize = const Size(320, 680);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byTooltip('Open Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Geofence').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Save Geofence'), findsOneWidget);
+
+    // 3. LandingScreen at 320px compact mobile and 960px desktop threshold
+    tester.view.physicalSize = const Size(320, 680);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LandingScreen(
+          onOpenLogin: ({int initialTab = 0}) {},
+          isDarkMode: true,
+          onToggleTheme: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('SHIFT VERIFIED · MAIN DARSGAH'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(960, 800);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('PORTAL CAPABILITIES'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('ExcelExportService generates 3-sheet SpreadsheetML XLS XML with escaping and metrics', () {
+    const t1 = UserProfile(
+      id: 't-xls-1',
+      issuedId: 'T-1001',
+      email: 'faheem@icdl.org',
+      fullName: 'Faheem & Bhat <SDE>',
+      role: UserRole.teacher,
+      department: 'Computer Science',
+    );
+    const slot = TimetableEntry(
+      id: 'slot-xls-1',
+      teacherId: 't-xls-1',
+      teacherName: 'Faheem & Bhat <SDE>',
+      subjectName: 'Arabic & Grammar',
+      dayOfWeek: 'Monday - Thursday',
+      startTime: '06:00 PM',
+      endTime: '07:00 PM',
+      room: 'Main Darsgah',
+    );
+    final clsRec = ClassAttendanceRecord(
+      id: 'ca-xls-1',
+      timetableEntryId: 'slot-xls-1',
+      teacherId: 't-xls-1',
+      teacherName: 'Faheem & Bhat <SDE>',
+      teacherIssuedId: 'T-1001',
+      subjectName: 'Arabic & Grammar',
+      room: 'Main Darsgah',
+      date: DateTime(2026, 12, 11),
+      scheduledStart: '06:00 PM',
+      scheduledEnd: '07:00 PM',
+      status: ClassAttendanceStatus.present,
+      arrivalStatus: ClassArrivalStatus.onTime,
+      checkInTime: DateTime(2026, 12, 11, 17, 52),
+      checkOutTime: DateTime(2026, 12, 11, 19, 1),
+      checkInDistanceMeters: 3.4,
+      checkOutDistanceMeters: 4.1,
+    );
+    final dayRec = TeacherAttendanceRecord(
+      id: 'da-xls-1',
+      teacherId: 't-xls-1',
+      teacherName: 'Faheem & Bhat <SDE>',
+      teacherIssuedId: 'T-1001',
+      date: DateTime(2026, 12, 10),
+      status: AttendanceStatus.leave,
+      leaveReason: 'Family medical checkup & follow-up',
+      verifiedByGeofence: false,
+    );
+
+    final bundle = AttendanceExportBundle(
+      fromDate: DateTime(2026, 12, 1),
+      toDate: DateTime(2026, 12, 11),
+      teachers: const [t1],
+      timetable: const [slot],
+      classRecords: [clsRec],
+      dailyRecords: [dayRec],
+    );
+
+    final xml = ExcelExportService.buildWorkbookXml(bundle);
+    expect(xml, contains('<?mso-application progid="Excel.Sheet"?>'));
+    expect(xml, contains('ss:Name="Faculty Summary"'));
+    expect(xml, contains('ss:Name="Shift Attendance Log"'));
+    expect(xml, contains('ss:Name="Leaves &amp; Daily Notes"'));
+    expect(xml, contains('Faheem &amp; Bhat &lt;SDE&gt;'));
+    expect(xml, contains('Arabic &amp; Grammar'));
+    expect(xml, contains('<Data ss:Type="Number">100</Data>'));
+  });
+
+  test('Check-in-only 3-shift windows (Fajr, Asr, Maghrib) and Excel Badge columns behave deterministically', () {
+    expect(StandardShiftSpec.presets[0].name, 'Fajr');
+    expect(StandardShiftSpec.presets[0].startMinutes, 240);
+    expect(StandardShiftSpec.presets[0].endMinutes, 480);
+    expect(StandardShiftSpec.presets[1].name, 'Asr');
+    expect(StandardShiftSpec.presets[1].startMinutes, 900);
+    expect(StandardShiftSpec.presets[1].endMinutes, 1050);
+    expect(StandardShiftSpec.presets[2].name, 'Maghrib');
+    expect(StandardShiftSpec.presets[2].startMinutes, 1050);
+    expect(StandardShiftSpec.presets[2].endMinutes, 1200);
+    expect(StandardShiftSpec.matchName('03:00 PM', '05:30 PM'), 'Asr');
+
+    const slotFajr = TimetableEntry(
+      id: 'slot-fajr',
+      teacherId: 'teacher-win-1',
+      teacherName: 'Tariq',
+      subjectName: 'Fajr Session',
+      dayOfWeek: 'Daily',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Main Darsgah',
+    );
+
+    // start-16 (3:44 AM) -> upcoming
+    expect(
+      TeacherHomeScreen.evaluateClassSlot(
+        entry: slotFajr,
+        record: null,
+        now: DateTime(2026, 12, 13, 3, 44),
+      ).phase,
+      ClassShiftPhase.upcoming,
+    );
+
+    // start-15 (3:45 AM) -> checkinOpen (-15m Open)
+    final atOpen = TeacherHomeScreen.evaluateClassSlot(
+      entry: slotFajr,
+      record: null,
+      now: DateTime(2026, 12, 13, 3, 45),
+    );
+    expect(atOpen.phase, ClassShiftPhase.checkinOpen);
+    expect(atOpen.actionType, 'CHECK_IN');
+    expect(atOpen.badgeLabel, '-15m Open');
+
+    // During shift within grace (4:05 AM) -> Open
+    final atOnTime = TeacherHomeScreen.evaluateClassSlot(
+      entry: slotFajr,
+      record: null,
+      now: DateTime(2026, 12, 13, 4, 5),
+    );
+    expect(atOnTime.phase, ClassShiftPhase.checkinOpen);
+    expect(atOnTime.badgeLabel, 'Open');
+
+    // After +15m grace through shift end (4:16 AM .. 8:00 AM) -> still Check-In Open (Late)
+    final atLate = TeacherHomeScreen.evaluateClassSlot(
+      entry: slotFajr,
+      record: null,
+      now: DateTime(2026, 12, 13, 4, 16),
+    );
+    expect(atLate.phase, ClassShiftPhase.checkinOpen);
+    expect(atLate.badgeLabel, 'Late');
+    expect(
+      TeacherHomeScreen.evaluateClassSlot(
+        entry: slotFajr,
+        record: null,
+        now: DateTime(2026, 12, 13, 8, 0),
+      ).phase,
+      ClassShiftPhase.checkinOpen,
+    );
+
+    // end+1 (8:01 AM) -> strictly Missed
+    final afterEnd = TeacherHomeScreen.evaluateClassSlot(
+      entry: slotFajr,
+      record: null,
+      now: DateTime(2026, 12, 13, 8, 1),
+    );
+    expect(afterEnd.phase, ClassShiftPhase.missed);
+    expect(afterEnd.actionType, isNull);
+
+    // Checked-in record marks Present immediately (check-out not required)
+    final presentRec = ClassAttendanceRecord(
+      id: 'ca-win-1',
+      timetableEntryId: 'slot-fajr',
+      teacherId: 'teacher-win-1',
+      subjectName: 'Fajr Session',
+      date: DateTime(2026, 12, 13),
+      scheduledStart: '04:00 AM',
+      scheduledEnd: '08:00 AM',
+      scheduledStartMinutes: 240,
+      scheduledEndMinutes: 480,
+      status: ClassAttendanceStatus.present,
+      checkInTime: DateTime(2026, 12, 13, 4, 2),
+    );
+    final evalDone = TeacherHomeScreen.evaluateClassSlot(
+      entry: slotFajr,
+      record: presentRec,
+      now: DateTime(2026, 12, 13, 5, 30),
+    );
+    expect(evalDone.phase, ClassShiftPhase.present);
+    expect(evalDone.badgeLabel, 'Present');
+    expect(evalDone.actionType, isNull);
+
+    // Midnight rollover clamp at 1439
+    expect(ShiftWindowRules.checkInCloseMin(23 * 60, 1439), 1439);
+
+    // Excel export includes Badge column (Manager / Teacher) and counts Marked Present accurately
+    final flaggedCls = ClassAttendanceRecord(
+      id: 'ca-flag-1',
+      timetableEntryId: 'slot-fajr',
+      teacherId: 't-win-1',
+      teacherName: 'Tariq',
+      subjectName: 'Fajr Session',
+      date: DateTime(2026, 12, 13),
+      scheduledStart: '04:00 AM',
+      scheduledEnd: '08:00 AM',
+      status: ClassAttendanceStatus.incomplete,
+      isFlagged: true,
+      flaggedReason: 'Legacy unclosed shift',
+      checkInTime: DateTime(2026, 12, 13, 4, 1),
+    );
+    const mgrWin = UserProfile(
+      id: 't-win-1',
+      issuedId: 'M-200',
+      email: 'm@icdl.org',
+      fullName: 'Tariq',
+      role: UserRole.manager,
+    );
+    final xmlFlagged = ExcelExportService.buildWorkbookXml(
+      AttendanceExportBundle(
+        fromDate: DateTime(2026, 12, 13),
+        toDate: DateTime(2026, 12, 13),
+        teachers: const [mgrWin],
+        timetable: const [slotFajr],
+        classRecords: [flaggedCls],
+        dailyRecords: const [],
+      ),
+    );
+    expect(xmlFlagged, contains('>Manager<'));
+    expect(xmlFlagged, contains('>Incomplete<'));
+    expect(xmlFlagged, contains('<Data ss:Type="Number">0</Data>'));
+
+    final overriddenCls = flaggedCls.copyWith(
+      status: ClassAttendanceStatus.present,
+      isFlagged: false,
+    );
+    final xmlOverridden = ExcelExportService.buildWorkbookXml(
+      AttendanceExportBundle(
+        fromDate: DateTime(2026, 12, 13),
+        toDate: DateTime(2026, 12, 13),
+        teachers: const [mgrWin],
+        timetable: const [slotFajr],
+        classRecords: [overriddenCls],
+        dailyRecords: const [],
+      ),
+    );
+    expect(xmlOverridden, contains('<Data ss:Type="Number">100</Data>'));
+  });
+
+  testWidgets('Teacher History displays both Check-In and Check-Out times plus Flagged shifts', (tester) async {
+    const teacher = UserProfile(
+      id: 'teacher-hist-1',
+      issuedId: 'T-501',
+      email: 'hist@icdl.edu',
+      fullName: 'Ustadh Zayd',
+      role: UserRole.teacher,
+      department: 'Fiqh',
+    );
+    final clsPresent = ClassAttendanceRecord(
+      id: 'hist-cls-1',
+      timetableEntryId: 'tt-hist-1',
+      teacherId: 'teacher-hist-1',
+      subjectName: 'Usul al-Fiqh',
+      room: 'Room 3',
+      date: DateTime(2026, 12, 13),
+      scheduledStart: '06:00 PM',
+      scheduledEnd: '07:00 PM',
+      scheduledStartMinutes: 1080,
+      scheduledEndMinutes: 1140,
+      status: ClassAttendanceStatus.present,
+      arrivalStatus: ClassArrivalStatus.onTime,
+      checkInTime: DateTime(2026, 12, 13, 17, 54),
+      checkOutTime: DateTime(2026, 12, 13, 19, 2),
+    );
+    final clsFlagged = ClassAttendanceRecord(
+      id: 'hist-cls-2',
+      timetableEntryId: 'tt-hist-2',
+      teacherId: 'teacher-hist-1',
+      subjectName: 'Seerah Seminar',
+      room: 'Hall B',
+      date: DateTime(2026, 12, 12),
+      scheduledStart: '04:00 PM',
+      scheduledEnd: '05:00 PM',
+      scheduledStartMinutes: 960,
+      scheduledEndMinutes: 1020,
+      status: ClassAttendanceStatus.incomplete,
+      isFlagged: true,
+      flaggedReason: 'Check-Out missing 30m after shift end',
+      checkInTime: DateTime(2026, 12, 12, 16, 4),
+    );
+
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+          initialTimetableOverride: const [],
+          initialClassHistoryOverride: [clsPresent, clsFlagged],
+          clockNowOverride: DateTime(2026, 12, 13, 20, 0),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('History'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Usul al-Fiqh'), findsOneWidget);
+    expect(find.text('In 5:54 PM · Out 7:02 PM'), findsOneWidget);
+    expect(find.text('Seerah Seminar'), findsOneWidget);
+    expect(find.text('In 4:04 PM'), findsOneWidget);
+    expect(find.text('Flagged'), findsOneWidget);
+  });
+
+  testWidgets('Auto check-out stays disabled in Check-In-only mode and Manager role displays Manager badge',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const slot = TimetableEntry(
+      id: 'auto-slot-1',
+      teacherId: 'mgr-auto-1',
+      teacherName: 'Tariq',
+      subjectName: 'Asr Shift',
+      dayOfWeek: 'Daily',
+      startTime: '03:00 PM',
+      endTime: '05:30 PM',
+      room: 'Hall A',
+    );
+    final checkedInRec = ClassAttendanceRecord(
+      id: 'ca-auto-1',
+      timetableEntryId: 'auto-slot-1',
+      teacherId: 'mgr-auto-1',
+      subjectName: 'Asr Shift',
+      date: DateTime(2026, 12, 13),
+      scheduledStart: '03:00 PM',
+      scheduledEnd: '05:30 PM',
+      scheduledStartMinutes: 900,
+      scheduledEndMinutes: 1050,
+      status: ClassAttendanceStatus.checkedIn,
+      checkInTime: DateTime(2026, 12, 13, 14, 56),
+    );
+    final evalAtEnd = TeacherHomeScreen.evaluateClassSlot(
+      entry: slot,
+      record: checkedInRec,
+      now: DateTime(2026, 12, 13, 17, 30),
+    );
+    expect(evalAtEnd.phase, ClassShiftPhase.present);
+    expect(
+      TeacherHomeScreen.findDueAutoCheckOutShifts(
+        evaluations: [evalAtEnd],
+        now: DateTime(2026, 12, 13, 17, 35),
+      ),
+      isEmpty,
+    );
+
+    const manager = UserProfile(
+      id: 'mgr-auto-1',
+      issuedId: 'M-101',
+      email: 'mgr@icdl.edu',
+      fullName: 'Bilal Ahmad',
+      role: UserRole.manager,
+      department: 'Operations',
+    );
+    expect(manager.role.isStaff, isTrue);
+    expect(UserRole.fromString('manager'), UserRole.manager);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: manager,
+          onLogout: () {},
+          isDarkMode: false,
+          onToggleTheme: () {},
+          initialTimetableOverride: const [slot],
+          initialClassAttendanceOverride: [checkedInRec],
+          clockNowOverride: DateTime(2026, 12, 13, 15, 30),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(EditorialRoleBadge), findsAtLeastNWidgets(1));
+    expect(find.text('M'), findsAtLeastNWidgets(1));
+    expect(find.text('Present'), findsAtLeastNWidgets(1));
+  });
+
+  test('Auto-checkout token bridge returns null safely when running outside Android', () async {
+    final tokenHash = await NotificationService().getOrCreateAndroidAutoCheckoutTokenHash(
+      teacherId: 'mgr-auto-1',
+    );
+    expect(tokenHash, isNull);
+  });
+
+  testWidgets('Teacher Notifications sheet exposes closed-app test alarm & invokes native bridge',
+      (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const channel = MethodChannel('org.icdl.portal/notifications');
+    final recordedCalls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      recordedCalls.add(call.method);
+      switch (call.method) {
+        case 'hasPermission':
+          return true;
+        case 'scheduleTestClosedAppNotification':
+          return true;
+        case 'canScheduleExactAlarms':
+          return true;
+        case 'hasBackgroundLocationPermission':
+          return true;
+        case 'getDevicePushEnvironment':
+          return <String, dynamic>{
+            'manufacturer': 'HUAWEI',
+            'isHuaweiOrHonor': true,
+            'hasGms': false,
+            'canScheduleExactAlarms': true,
+            'ignoringBatteryOptimizations': false,
+            'canDrawOverlays': false,
+          };
+        default:
+          return true;
+      }
+    });
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    const teacher = UserProfile(
+      id: 'teacher-notif-test-1',
+      issuedId: 'T-777',
+      email: 'notif@icdl.edu',
+      fullName: 'Ustadh Bilal',
+      role: UserRole.teacher,
+      department: 'Arabic',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+          initialTimetableOverride: const [],
+          initialClassAttendanceOverride: const [],
+          initialClassHistoryOverride: const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Notifications bottom sheet from top bell button & verify Permissions Wizard
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Permissions'), findsOneWidget);
+    await tester.tap(find.text('Permissions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Closed-App Alert Permissions'), findsOneWidget);
+    expect(find.text('Display Over Other Apps'), findsOneWidget);
+    expect(find.text('Huawei App Launch'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    // Re-open Notifications sheet & trigger Test 10s
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Test 10s'), findsOneWidget);
+    await tester.tap(find.text('Test 10s'));
+    await tester.pumpAndSettle();
+
+    expect(recordedCalls, contains('scheduleTestClosedAppNotification'));
+    expect(find.textContaining('Test alarm set for 10s'), findsOneWidget);
+  });
+
+  testWidgets('Denied Android notification permission passes openSettingsIfDenied on user Allow tap',
+      (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const channel = MethodChannel('org.icdl.portal/notifications');
+    final recordedRequests = <Map<String, dynamic>>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'hasPermission':
+          return false;
+        case 'requestPermission':
+          final args = Map<String, dynamic>.from(
+            (call.arguments as Map?) ?? const <String, dynamic>{},
+          );
+          recordedRequests.add(args);
+          return false;
+        case 'canScheduleExactAlarms':
+          return true;
+        case 'hasBackgroundLocationPermission':
+          return true;
+        case 'getDevicePushEnvironment':
+          return <String, dynamic>{
+            'manufacturer': 'Google',
+            'isHuaweiOrHonor': false,
+            'hasGms': true,
+            'canScheduleExactAlarms': true,
+            'ignoringBatteryOptimizations': true,
+            'canDrawOverlays': true,
+          };
+        default:
+          return true;
+      }
+    });
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    const staff = UserProfile(
+      id: 'mgr-perm-test-1',
+      issuedId: 'M-888',
+      email: 'mgrperm@icdl.edu',
+      fullName: 'Ustadh Zayd',
+      role: UserRole.manager,
+      department: 'Operations',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: staff,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+          initialTimetableOverride: const [],
+          initialClassAttendanceOverride: const [],
+          initialClassHistoryOverride: const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Allow Notifications'), findsOneWidget);
+    await tester.ensureVisible(find.text('Allow'));
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(
+      recordedRequests.any((args) => args['openSettingsIfDenied'] == true),
+      isTrue,
+    );
+    expect(find.text('Closed-App Alert Permissions'), findsOneWidget);
+  });
+}

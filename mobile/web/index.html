@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Islamic Centre of Dawah and Learning (ICDL) - Faculty Attendance Portal">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+
+  <!-- Preconnect Supabase & Preload bootstrap -->
+  <link rel="preconnect" href="https://jgmjlxwufolvrltaqqpe.supabase.co" crossorigin>
+  <link rel="preload" href="flutter_bootstrap.js" as="script">
+
+  <!-- Web App Metadata & Icons (iOS Safari & PWA Ready) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ICDL">
+  <meta name="theme-color" content="#F7F8F3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0D372B" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-512.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="icons/Icon-512.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="icons/Icon-192.png">
+
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>ICDL</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    :root {
+      --bg: #f7f8f3;
+      --surface: #ffffff;
+      --border: #d8e2d9;
+      --ink: #0d1b15;
+      --muted: #4f6359;
+      --accent: #047857;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d372b;
+        --surface: #134737;
+        --border: #246652;
+        --ink: #f4f5f0;
+        --muted: #9fc0b2;
+        --accent: #e5c56f;
+      }
+    }
+    html {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      width: 100%;
+      height: 100%;
+      height: -webkit-fill-available;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      font-family: "Schibsted Grotesk", system-ui, -apple-system, sans-serif;
+    }
+    /* Prevent iOS Safari 16-26 input-focus auto-zoom that crops the Flutter glass pane */
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+    flt-glass-pane, flutter-view {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #loading-indicator {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 180ms ease;
+    }
+    #loading-indicator.is-ready {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loader-mark {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .loader-word {
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: var(--ink);
+    }
+    .loader-track {
+      width: 120px;
+      height: 2px;
+      background: var(--border);
+      overflow: hidden;
+      border-radius: 2px;
+    }
+    .loader-bar {
+      width: 44%;
+      height: 100%;
+      background: var(--accent);
+      animation: slide-bar 1.1s ease-in-out infinite;
+    }
+    @keyframes slide-bar {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(260%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loader-bar { animation: none; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading-indicator" aria-hidden="true">
+    <div class="loader-mark">
+      <div class="loader-word">ICDL</div>
+      <div class="loader-track"><div class="loader-bar"></div></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function syncIosViewport() {
+        var root = document.documentElement;
+        if (!root) return;
+        if (window.visualViewport) {
+          root.style.height = window.visualViewport.height + 'px';
+          root.style.width = window.visualViewport.width + 'px';
+          if (document.body) {
+            document.body.style.height = window.visualViewport.height + 'px';
+            document.body.style.width = window.visualViewport.width + 'px';
+          }
+        } else {
+          root.style.height = '100%';
+          root.style.width = '100%';
+        }
+        if (window.scrollY !== 0 || window.scrollX !== 0) {
+          window.scrollTo(0, 0);
+        }
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncIosViewport);
+        window.visualViewport.addEventListener('scroll', syncIosViewport);
+      }
+      window.addEventListener('resize', syncIosViewport);
+      window.addEventListener('orientationchange', function () {
+        window.setTimeout(syncIosViewport, 120);
+      });
+      syncIosViewport();
+    })();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        var removals = [];
+        for (var i = 0; i < regs.length; i++) {
+          var reg = regs[i];
+          var swUrl =
+            (reg.active && reg.active.scriptURL) ||
+            (reg.installing && reg.installing.scriptURL) ||
+            (reg.waiting && reg.waiting.scriptURL) ||
+            '';
+          if (swUrl.indexOf('flutter_service_worker.js') !== -1) {
+            removals.push(reg.unregister().catch(function () {}));
+          }
+        }
+        return Promise.all(removals).then(function () {
+          return navigator.serviceWorker.register('/push_sw.js', {
+            scope: '/',
+            updateViaCache: 'none'
+          });
+        });
+      }).catch(function () {});
+    }
+    if ('caches' in window) {
+      caches.keys().then(function (keys) {
+        for (var i = 0; i < keys.length; i++) {
+          if (keys[i].indexOf('flutter') !== -1) {
+            caches.delete(keys[i]);
+          }
+        }
+      });
+    }
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('loading-indicator');
+      if (!loader) return;
+      loader.classList.add('is-ready');
+      window.setTimeout(function () {
+        if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+      }, 160);
+    }, { once: true });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
