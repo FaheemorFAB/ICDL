@@ -284,6 +284,9 @@ declare
   v_end_mins integer;
   v_arrival_state text;
   v_record_id uuid;
+  v_shifts_marked integer := 0;
+  v_shifts_total integer := 0;
+  v_first_checkin timestamptz;
 begin
   if v_user_id is null then
     return jsonb_build_object('success', false, 'code', 'error', 'message', 'Authentication session expired. Please sign in again.');
@@ -430,6 +433,59 @@ begin
     updated_at = now()
   returning id into v_record_id;
 
+  -- Sync daily teacher_attendance row with fractional shift count
+  -- so Daily & Leave Status never stays Absent once any shift is marked.
+  select count(distinct key_id)::integer
+  into v_shifts_total
+  from (
+    select ts.id::text as key_id
+    from public.timetable_schedules ts
+    where ts.teacher_id = v_user_id
+      and public.icdl_weekday_matches(ts.day_of_week, v_isodow)
+    union
+    select coalesce(ca.timetable_entry_id::text, ca.id::text) as key_id
+    from public.class_attendance ca
+    where ca.teacher_id = v_user_id
+      and ca.date = v_today
+  ) all_keys;
+
+  select
+    count(distinct coalesce(ca.timetable_entry_id::text, ca.id::text))::integer,
+    min(ca.check_in_time)
+  into v_shifts_marked, v_first_checkin
+  from public.class_attendance ca
+  where ca.teacher_id = v_user_id
+    and ca.date = v_today
+    and ca.status in ('P', 'checked_in')
+    and coalesce(ca.is_flagged, false) = false;
+
+  v_shifts_total := greatest(v_shifts_total, v_shifts_marked, 1);
+
+  if not exists (
+    select 1 from public.teacher_attendance ta
+    where ta.teacher_id = v_user_id
+      and ta.date = v_today
+      and (ta.is_admin_override = true or ta.status = 'L')
+  ) then
+    insert into public.teacher_attendance (
+      teacher_id, campus_id, date, status, leave_status,
+      check_in_time, distance_meters, verified_by_geofence, remarks
+    ) values (
+      v_user_id, v_campus_id, v_today, 'P', 'none',
+      coalesce(v_first_checkin, now()), v_distance, true,
+      v_shifts_marked || '/' || v_shifts_total || ' shifts marked'
+    )
+    on conflict (teacher_id, date) do update set
+      status = 'P',
+      campus_id = excluded.campus_id,
+      check_in_time = coalesce(teacher_attendance.check_in_time, excluded.check_in_time),
+      distance_meters = coalesce(teacher_attendance.distance_meters, excluded.distance_meters),
+      verified_by_geofence = true,
+      remarks = v_shifts_marked || '/' || v_shifts_total || ' shifts marked'
+    where coalesce(teacher_attendance.is_admin_override, false) = false
+      and teacher_attendance.status <> 'L';
+  end if;
+
   return jsonb_build_object(
     'success', true,
     'code', 'checked_in',
@@ -438,7 +494,9 @@ begin
     'attendance_id', v_record_id,
     'check_in_time', now(),
     'distance_meters', v_distance,
-    'message', 'Shift attendance marked Present.'
+    'shifts_marked', v_shifts_marked,
+    'shifts_total', v_shifts_total,
+    'message', 'Shift attendance marked Present (' || v_shifts_marked || '/' || v_shifts_total || ').'
   );
 end;
 $$;

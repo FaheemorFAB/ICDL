@@ -1148,38 +1148,176 @@ class SupabaseService {
     });
   }
 
+  /// Resolves a staff member's daily record by combining any explicit
+  /// `teacher_attendance` row (Leave / Admin Override) with shift check-ins
+  /// (`class_attendance`) and scheduled weekday shifts (`timetable_schedules`),
+  /// tracking attendance in fractions (`shiftsMarked / shiftsTotal`).
+  static TeacherAttendanceRecord resolveDailyRecordWithShifts({
+    required String teacherId,
+    required String teacherName,
+    required String teacherIssuedId,
+    required List<String> assignedClasses,
+    required DateTime date,
+    TeacherAttendanceRecord? existing,
+    List<TimetableEntry> teacherTimetable = const [],
+    List<ClassAttendanceRecord> dayClassRecords = const [],
+  }) {
+    final scheduledSlotIds = teacherTimetable
+        .where((t) => NotificationService.parseWeekdays(t.dayOfWeek).contains(date.weekday))
+        .map((t) => t.id)
+        .toSet();
+
+    final markedRecords = dayClassRecords
+        .where((c) => c.isPresent || (c.isCheckedIn && !c.isFlaggedShift))
+        .toList();
+    final markedKeys = markedRecords
+        .map((c) => c.timetableEntryId.isNotEmpty ? c.timetableEntryId : c.id)
+        .toSet();
+
+    final allShiftKeys = <String>{
+      ...scheduledSlotIds,
+      ...dayClassRecords.map((c) => c.timetableEntryId.isNotEmpty ? c.timetableEntryId : c.id),
+    };
+    final int shiftsTotal = allShiftKeys.length;
+    final int shiftsMarked = markedKeys.length;
+
+    if (existing != null) {
+      if (existing.isLockedByAdmin || existing.status == AttendanceStatus.leave) {
+        return existing.copyWith(
+          teacherName: teacherName,
+          teacherIssuedId: teacherIssuedId,
+          assignedClasses: assignedClasses,
+          shiftsMarked: shiftsMarked,
+          shiftsTotal: shiftsTotal,
+        );
+      }
+      if (shiftsMarked > 0) {
+        markedRecords.sort((a, b) {
+          final ta = a.checkInTime ?? a.date;
+          final tb = b.checkInTime ?? b.date;
+          return ta.compareTo(tb);
+        });
+        final earliest = markedRecords.first;
+        return existing.copyWith(
+          teacherName: teacherName,
+          teacherIssuedId: teacherIssuedId,
+          assignedClasses: assignedClasses,
+          status: AttendanceStatus.present,
+          checkInTime: existing.checkInTime ?? earliest.checkInTime,
+          distanceMeters: existing.distanceMeters ?? earliest.checkInDistanceMeters,
+          verifiedByGeofence: true,
+          isSyntheticAbsent: false,
+          shiftsMarked: shiftsMarked,
+          shiftsTotal: shiftsTotal > 0 ? shiftsTotal : shiftsMarked,
+        );
+      }
+      return existing.copyWith(
+        teacherName: teacherName,
+        teacherIssuedId: teacherIssuedId,
+        assignedClasses: assignedClasses,
+        shiftsMarked: 0,
+        shiftsTotal: shiftsTotal,
+      );
+    }
+
+    if (shiftsMarked > 0) {
+      markedRecords.sort((a, b) {
+        final ta = a.checkInTime ?? a.date;
+        final tb = b.checkInTime ?? b.date;
+        return ta.compareTo(tb);
+      });
+      final earliest = markedRecords.first;
+      final dKey = _dateString(date);
+      return TeacherAttendanceRecord(
+        id: 'shift-daily-$teacherId-$dKey',
+        teacherId: teacherId,
+        teacherName: teacherName,
+        teacherIssuedId: teacherIssuedId,
+        date: date,
+        status: AttendanceStatus.present,
+        checkInTime: earliest.checkInTime,
+        distanceMeters: earliest.checkInDistanceMeters,
+        verifiedByGeofence: true,
+        remarks: '$shiftsMarked/${math.max(shiftsTotal, shiftsMarked)} shifts marked',
+        assignedClasses: assignedClasses,
+        shiftsMarked: shiftsMarked,
+        shiftsTotal: math.max(shiftsTotal, shiftsMarked),
+      );
+    }
+
+    final dKey = _dateString(date);
+    return TeacherAttendanceRecord(
+      id: 'absent-$teacherId-$dKey',
+      teacherId: teacherId,
+      teacherName: teacherName,
+      teacherIssuedId: teacherIssuedId,
+      date: date,
+      status: AttendanceStatus.absent,
+      verifiedByGeofence: false,
+      remarks: 'No check-in recorded',
+      assignedClasses: assignedClasses,
+      isSyntheticAbsent: true,
+      shiftsMarked: 0,
+      shiftsTotal: shiftsTotal,
+    );
+  }
+
   Future<TeacherAttendanceRecord?> getTeacherTodayStatus(String teacherId) async {
     if (_client == null) return null;
-    final today = _todayString();
+    final todayStr = _todayString();
+    final now = DateTime.now();
 
     try {
-      final data = await _client!
-          .from('teacher_attendance')
-          .select('*')
-          .eq('teacher_id', teacherId)
-          .eq('date', today)
-          .maybeSingle();
+      final results = await Future.wait<dynamic>([
+        _client!
+            .from('teacher_attendance')
+            .select('*')
+            .eq('teacher_id', teacherId)
+            .eq('date', todayStr)
+            .maybeSingle(),
+        _client!
+            .from('class_attendance')
+            .select('*')
+            .eq('teacher_id', teacherId)
+            .eq('date', todayStr)
+            .catchError((_) => <dynamic>[]),
+        getTeacherTimetable(teacherId).catchError((_) => <TimetableEntry>[]),
+      ]);
 
-      if (data != null) {
-        final rec = TeacherAttendanceRecord.fromJson(data);
-        if (_currentUser?.id == teacherId) {
-          return rec.copyWith(
-            teacherName: _currentUser!.fullName,
-            teacherIssuedId: _currentUser!.issuedId ?? '',
-            assignedClasses: _currentUser!.assignedClasses,
-          );
-        }
-        return rec;
+      final data = results[0] as Map<String, dynamic>?;
+      final classRowsRaw = results[1] as List<dynamic>;
+      final timetable = results[2] as List<TimetableEntry>;
+      final classRecords = classRowsRaw
+          .map((r) => ClassAttendanceRecord.fromJson(r as Map<String, dynamic>))
+          .toList();
+
+      final TeacherAttendanceRecord? baseRec =
+          data != null ? TeacherAttendanceRecord.fromJson(data) : null;
+      final cur = _currentUser?.id == teacherId ? _currentUser : null;
+
+      if (baseRec == null && classRecords.every((c) => !c.isPresent && !c.isCheckedIn)) {
+        return null;
       }
+
+      return resolveDailyRecordWithShifts(
+        teacherId: teacherId,
+        teacherName: cur?.fullName ?? baseRec?.teacherName ?? 'Staff',
+        teacherIssuedId: cur?.issuedId ?? baseRec?.teacherIssuedId ?? '',
+        assignedClasses: cur?.assignedClasses ?? baseRec?.assignedClasses ?? const [],
+        date: now,
+        existing: baseRec,
+        teacherTimetable: timetable,
+        dayClassRecords: classRecords,
+      );
     } catch (e) {
       debugPrint('[Attendance] Today status error: $e');
     }
     return null;
   }
 
-  /// Fetches genuine attendance records for [teacherId] and synthesizes true
-  /// Absent ('A') rows for unrecorded past working days (Mon–Sat) since account
-  /// creation within the requested [windowDays] window so rates and charts are exact.
+  /// Fetches genuine attendance records for [teacherId], merges per-shift check-ins
+  /// into fractional daily attendance, and synthesizes true Absent ('A') rows for
+  /// unrecorded past working days (Mon–Sat) since account creation.
   Future<List<TeacherAttendanceRecord>> getTeacherAttendanceHistory(
     String teacherId, {
     UserProfile? teacherProfile,
@@ -1190,11 +1328,20 @@ class SupabaseService {
     try {
       final profile = teacherProfile ?? await fetchCurrentUserProfile(teacherId);
 
-      final List<dynamic> data = await _client!
-          .from('teacher_attendance')
-          .select('*')
-          .eq('teacher_id', teacherId)
-          .order('date', ascending: false);
+      final fetched = await Future.wait<dynamic>([
+        _client!
+            .from('teacher_attendance')
+            .select('*')
+            .eq('teacher_id', teacherId)
+            .order('date', ascending: false),
+        getTeacherClassAttendanceHistory(teacherId, windowDays: windowDays + 7)
+            .catchError((_) => <ClassAttendanceRecord>[]),
+        getTeacherTimetable(teacherId).catchError((_) => <TimetableEntry>[]),
+      ]);
+
+      final List<dynamic> data = fetched[0] as List<dynamic>;
+      final classHistory = fetched[1] as List<ClassAttendanceRecord>;
+      final timetable = fetched[2] as List<TimetableEntry>;
 
       final Map<String, TeacherAttendanceRecord> byDate = {};
       DateTime? earliestDbDay;
@@ -1211,6 +1358,16 @@ class SupabaseService {
         final dKey = _dateString(rec.date);
         byDate[dKey] = rec;
         final dayOnly = DateTime(rec.date.year, rec.date.month, rec.date.day);
+        if (earliestDbDay == null || dayOnly.isBefore(earliestDbDay)) {
+          earliestDbDay = dayOnly;
+        }
+      }
+
+      final Map<String, List<ClassAttendanceRecord>> classByDate = {};
+      for (final c in classHistory) {
+        final dKey = _dateString(c.date);
+        classByDate.putIfAbsent(dKey, () => []).add(c);
+        final dayOnly = DateTime(c.date.year, c.date.month, c.date.day);
         if (earliestDbDay == null || dayOnly.isBefore(earliestDbDay)) {
           earliestDbDay = dayOnly;
         }
@@ -1239,26 +1396,31 @@ class SupabaseService {
       final List<TeacherAttendanceRecord> result = [];
       final Set<String> includedDates = {};
 
+      final String displayName = profile?.fullName ?? 'Staff';
+      final String displayId = profile?.issuedId ?? '';
+      final List<String> displayClasses = profile?.assignedClasses ?? const [];
+
       // Walk from today back to effectiveStart to preserve true working-day history
       DateTime cursor = today;
       while (!cursor.isBefore(effectiveStart)) {
         final key = _dateString(cursor);
-        if (byDate.containsKey(key)) {
-          result.add(byDate[key]!);
-          includedDates.add(key);
-        } else if (cursor.isBefore(today) && cursor.weekday != DateTime.sunday) {
+        final dayShifts = classByDate[key] ?? const <ClassAttendanceRecord>[];
+        final hasMarkedTodayShift =
+            dayShifts.any((c) => c.isPresent || (c.isCheckedIn && !c.isFlaggedShift));
+
+        if (byDate.containsKey(key) ||
+            (cursor.isAtSameMomentAs(today) && hasMarkedTodayShift) ||
+            (cursor.isBefore(today) && cursor.weekday != DateTime.sunday)) {
           result.add(
-            TeacherAttendanceRecord(
-              id: 'absent-$teacherId-$key',
+            resolveDailyRecordWithShifts(
               teacherId: teacherId,
-              teacherName: profile?.fullName ?? 'Teacher',
-              teacherIssuedId: profile?.issuedId ?? '',
+              teacherName: displayName,
+              teacherIssuedId: displayId,
+              assignedClasses: displayClasses,
               date: cursor,
-              status: AttendanceStatus.absent,
-              verifiedByGeofence: false,
-              remarks: 'No check-in recorded',
-              assignedClasses: profile?.assignedClasses ?? const [],
-              isSyntheticAbsent: true,
+              existing: byDate[key],
+              teacherTimetable: timetable,
+              dayClassRecords: dayShifts,
             ),
           );
           includedDates.add(key);
@@ -1270,7 +1432,18 @@ class SupabaseService {
       for (final rec in byDate.values) {
         final key = _dateString(rec.date);
         if (!includedDates.contains(key)) {
-          result.add(rec);
+          result.add(
+            resolveDailyRecordWithShifts(
+              teacherId: teacherId,
+              teacherName: displayName,
+              teacherIssuedId: displayId,
+              assignedClasses: displayClasses,
+              date: rec.date,
+              existing: rec,
+              teacherTimetable: timetable,
+              dayClassRecords: classByDate[key] ?? const [],
+            ),
+          );
         }
       }
 
@@ -1290,31 +1463,45 @@ class SupabaseService {
     if (_client == null) throw Exception('No server connection');
 
     final dateStr = _dateString(date);
-    final teachers = await getTeachersList();
-    final teacherById = {for (final t in teachers) t.id: t};
-
-    final Map<String, TeacherAttendanceRecord> recordMap = {};
-
-    try {
-      final List<dynamic> data = await _client!
+    final fetched = await Future.wait<dynamic>([
+      getTeachersList(),
+      _client!
           .from('teacher_attendance')
           .select('*')
-          .eq('date', dateStr);
+          .eq('date', dateStr)
+          .catchError((_) => <dynamic>[]),
+      getAllClassAttendance(date).catchError((_) => <ClassAttendanceRecord>[]),
+      getAllTimetable().catchError((_) => <TimetableEntry>[]),
+    ]);
 
-      for (final item in data) {
-        var rec = TeacherAttendanceRecord.fromJson(item as Map<String, dynamic>);
-        final matchedTeacher = teacherById[rec.teacherId];
-        if (matchedTeacher != null) {
-          rec = rec.copyWith(
-            teacherName: matchedTeacher.fullName,
-            teacherIssuedId: matchedTeacher.issuedId ?? '',
-            assignedClasses: matchedTeacher.assignedClasses,
-          );
-        }
-        recordMap[rec.teacherId] = rec;
+    final teachers = fetched[0] as List<UserProfile>;
+    final rawDaily = fetched[1] as List<dynamic>;
+    final allClassRecs = fetched[2] as List<ClassAttendanceRecord>;
+    final allTimetable = fetched[3] as List<TimetableEntry>;
+
+    final teacherById = {for (final t in teachers) t.id: t};
+    final Map<String, TeacherAttendanceRecord> recordMap = {};
+    for (final item in rawDaily) {
+      var rec = TeacherAttendanceRecord.fromJson(item as Map<String, dynamic>);
+      final matchedTeacher = teacherById[rec.teacherId];
+      if (matchedTeacher != null) {
+        rec = rec.copyWith(
+          teacherName: matchedTeacher.fullName,
+          teacherIssuedId: matchedTeacher.issuedId ?? '',
+          assignedClasses: matchedTeacher.assignedClasses,
+        );
       }
-    } catch (e) {
-      debugPrint('[AllAttendance] Error: $e');
+      recordMap[rec.teacherId] = rec;
+    }
+
+    final Map<String, List<ClassAttendanceRecord>> classByTeacher = {};
+    for (final c in allClassRecs) {
+      classByTeacher.putIfAbsent(c.teacherId, () => []).add(c);
+    }
+
+    final Map<String, List<TimetableEntry>> timetableByTeacher = {};
+    for (final t in allTimetable) {
+      timetableByTeacher.putIfAbsent(t.teacherId, () => []).add(t);
     }
 
     final now = DateTime.now();
@@ -1323,24 +1510,27 @@ class SupabaseService {
 
     final List<TeacherAttendanceRecord> resolved = [];
     for (final teacher in teachers) {
-      if (recordMap.containsKey(teacher.id)) {
-        resolved.add(recordMap[teacher.id]!);
+      final existing = recordMap[teacher.id];
+      final dayClasses = classByTeacher[teacher.id] ?? const <ClassAttendanceRecord>[];
+      final tTimetable = timetableByTeacher[teacher.id] ?? const <TimetableEntry>[];
+      final hasShiftActivity = dayClasses.isNotEmpty;
+
+      if (existing == null &&
+          !hasShiftActivity &&
+          !shouldSynthesizeAbsentForDate(teacher: teacher, targetDate: targetDay, today: today)) {
         continue;
       }
-      if (!shouldSynthesizeAbsentForDate(teacher: teacher, targetDate: targetDay, today: today)) {
-        continue;
-      }
+
       resolved.add(
-        TeacherAttendanceRecord(
-          id: 'absent-${teacher.id}-$dateStr',
+        resolveDailyRecordWithShifts(
           teacherId: teacher.id,
           teacherName: teacher.fullName,
           teacherIssuedId: teacher.issuedId ?? '',
-          date: date,
-          status: AttendanceStatus.absent,
-          verifiedByGeofence: false,
           assignedClasses: teacher.assignedClasses,
-          isSyntheticAbsent: true,
+          date: date,
+          existing: existing,
+          teacherTimetable: tTimetable,
+          dayClassRecords: dayClasses,
         ),
       );
     }
@@ -1877,7 +2067,7 @@ class SupabaseService {
   // ---------------------------------------------------------------------------
   String _todayString() => _dateString(DateTime.now());
 
-  String _dateString(DateTime dt) =>
+  static String _dateString(DateTime dt) =>
       '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
 }
 

@@ -2065,4 +2065,133 @@ void main() {
     );
     expect(find.text('Closed-App Alert Permissions'), findsOneWidget);
   });
+
+  testWidgets('Fractional daily attendance merges shift check-ins cleanly and prevents false Absent',
+      (WidgetTester tester) async {
+    final friDate = DateTime(2026, 12, 18); // Friday
+    const ttFajr = TimetableEntry(
+      id: 'tt-frac-1',
+      teacherId: 't-frac-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      subjectName: 'Fajr',
+      dayOfWeek: 'Daily',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Hall 1',
+    );
+    const ttMaghrib = TimetableEntry(
+      id: 'tt-frac-2',
+      teacherId: 't-frac-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      subjectName: 'Hadith & Sunnah',
+      dayOfWeek: 'Daily',
+      startTime: '05:30 PM',
+      endTime: '08:00 PM',
+      room: 'Hall 2',
+    );
+    final clsMaghrib = ClassAttendanceRecord(
+      id: 'ca-frac-1',
+      timetableEntryId: 'tt-frac-2',
+      teacherId: 't-frac-1',
+      subjectName: 'Hadith & Sunnah',
+      date: friDate,
+      scheduledStart: '05:30 PM',
+      scheduledEnd: '08:00 PM',
+      scheduledStartMinutes: 1050,
+      scheduledEndMinutes: 1200,
+      status: ClassAttendanceStatus.present,
+      checkInTime: DateTime(2026, 12, 18, 18, 6),
+    );
+
+    // 1 of 2 shifts marked -> Present with 0.5 fraction & '1/2' label (not Absent!)
+    final halfDay = SupabaseService.resolveDailyRecordWithShifts(
+      teacherId: 't-frac-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      teacherIssuedId: 'T-1001',
+      assignedClasses: const ['Hadith & Sunnah'],
+      date: friDate,
+      existing: null,
+      teacherTimetable: const [ttFajr, ttMaghrib],
+      dayClassRecords: [clsMaghrib],
+    );
+    expect(halfDay.status, AttendanceStatus.present);
+    expect(halfDay.shiftsMarked, 1);
+    expect(halfDay.shiftsTotal, 2);
+    expect(halfDay.shiftFractionLabel, '1/2');
+    expect(halfDay.presentFraction, 0.5);
+    expect(halfDay.absentFraction, 0.5);
+    expect(TeacherAttendanceRecord.formatFractionCount(halfDay.presentFraction), '0.5');
+
+    // 0 of 2 shifts marked -> Absent with 0/2 label
+    final missedDay = SupabaseService.resolveDailyRecordWithShifts(
+      teacherId: 't-frac-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      teacherIssuedId: 'T-1001',
+      assignedClasses: const ['Hadith & Sunnah'],
+      date: friDate,
+      existing: null,
+      teacherTimetable: const [ttFajr, ttMaghrib],
+      dayClassRecords: const [],
+    );
+    expect(missedDay.status, AttendanceStatus.absent);
+    expect(missedDay.shiftFractionLabel, '0/2');
+    expect(missedDay.presentFraction, 0.0);
+    expect(missedDay.absentFraction, 1.0);
+
+    // Approved leave stays Leave even when shifts are scheduled
+    final leaveDay = SupabaseService.resolveDailyRecordWithShifts(
+      teacherId: 't-frac-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      teacherIssuedId: 'T-1001',
+      assignedClasses: const ['Hadith & Sunnah'],
+      date: friDate,
+      existing: TeacherAttendanceRecord(
+        id: 'l-1',
+        teacherId: 't-frac-1',
+        teacherName: 'Faheem Ahmad Bhat',
+        teacherIssuedId: 'T-1001',
+        date: friDate,
+        status: AttendanceStatus.leave,
+        leaveStatus: LeaveRequestStatus.approved,
+        leaveReason: 'Medical',
+      ),
+      teacherTimetable: const [ttFajr, ttMaghrib],
+      dayClassRecords: const [],
+    );
+    expect(leaveDay.status, AttendanceStatus.leave);
+    expect(leaveDay.presentFraction, 0.0);
+    expect(leaveDay.absentFraction, 0.0);
+
+    // AttendanceAnalyticsPanel renders 50% rate and 0.5 fractional counts for 1/2 shift day
+    final nowDay = DateTime.now();
+    final halfToday = halfDay.copyWith();
+    final todayHalfRec = TeacherAttendanceRecord(
+      id: 'shift-today-1',
+      teacherId: 't-frac-1',
+      teacherName: 'Faheem Ahmad Bhat',
+      teacherIssuedId: 'T-1001',
+      date: DateTime(nowDay.year, nowDay.month, nowDay.day),
+      status: halfToday.status,
+      checkInTime: halfToday.checkInTime,
+      shiftsMarked: 1,
+      shiftsTotal: 2,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AttendanceAnalyticsPanel(
+            records: [todayHalfRec],
+            windowDays: 7,
+            onWindowChanged: (_) {},
+            isDarkMode: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('50%'), findsNWidgets(3));
+    expect(find.text('0.5'), findsNWidgets(2));
+    expect(find.textContaining('Present 1/2'), findsOneWidget);
+  });
 }

@@ -3534,9 +3534,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final Color statusColor;
 
     if (rec.status == AttendanceStatus.present) {
-      title = 'Checked in';
+      title = rec.shiftFractionLabel != null
+          ? 'Checked in · ${rec.shiftFractionLabel}'
+          : 'Checked in';
       subtitle = rec.checkInTime != null ? _format24Time(rec.checkInTime!) : '';
-      statusWord = 'Present';
+      statusWord = rec.shiftFractionLabel != null
+          ? 'Present · ${rec.shiftFractionLabel}'
+          : 'Present';
       statusColor = isDark ? AppColors.presentDark : AppColors.present;
     } else if (rec.isLeavePending) {
       title = 'Leave pending';
@@ -3549,9 +3553,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       statusWord = 'Leave';
       statusColor = isDark ? AppColors.leaveDark : AppColors.leave;
     } else {
-      title = 'No check-in';
+      title = rec.shiftsTotal > 0 ? 'No check-in (0/${rec.shiftsTotal})' : 'No check-in';
       subtitle = rec.isLockedByAdmin ? (rec.overrideReasonText ?? '') : '';
-      statusWord = 'Absent';
+      statusWord = rec.shiftsTotal > 0 ? 'Absent · 0/${rec.shiftsTotal}' : 'Absent';
       statusColor = isDark ? AppColors.absentDark : AppColors.absent;
     }
 

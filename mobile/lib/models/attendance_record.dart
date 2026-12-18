@@ -86,6 +86,8 @@ class TeacherAttendanceRecord {
   final String? overriddenBy;
   final DateTime? overriddenAt;
   final bool isSyntheticAbsent;
+  final int shiftsMarked;
+  final int shiftsTotal;
 
   const TeacherAttendanceRecord({
     required this.id,
@@ -105,11 +107,43 @@ class TeacherAttendanceRecord {
     this.overriddenBy,
     this.overriddenAt,
     this.isSyntheticAbsent = false,
+    this.shiftsMarked = 0,
+    this.shiftsTotal = 0,
   });
 
   bool get isLeavePending => leaveStatus == LeaveRequestStatus.pending && status == AttendanceStatus.absent;
   bool get isLeaveApproved => status == AttendanceStatus.leave || leaveStatus == LeaveRequestStatus.approved;
   bool get isLeaveDeclined => leaveStatus == LeaveRequestStatus.declined;
+
+  /// Fractional attendance credit for the day (0.0 .. 1.0).
+  /// When shifts are assigned (`shiftsTotal > 0`), daily credit = marked / scheduled
+  /// (unless locked by Super Admin override or approved Leave).
+  double get presentFraction {
+    if (status == AttendanceStatus.leave) return 0.0;
+    if (isLockedByAdmin) return status == AttendanceStatus.present ? 1.0 : 0.0;
+    if (shiftsTotal > 0) return (shiftsMarked / shiftsTotal).clamp(0.0, 1.0);
+    return status == AttendanceStatus.present ? 1.0 : 0.0;
+  }
+
+  double get absentFraction =>
+      status == AttendanceStatus.leave ? 0.0 : (1.0 - presentFraction).clamp(0.0, 1.0);
+
+  bool get isPartialDay =>
+      status == AttendanceStatus.present && shiftsTotal > 0 && shiftsMarked > 0 && shiftsMarked < shiftsTotal;
+
+  String? get shiftFractionLabel {
+    if (shiftsTotal > 0) return '$shiftsMarked/$shiftsTotal';
+    if (shiftsMarked > 0) return '$shiftsMarked/$shiftsMarked';
+    return null;
+  }
+
+  static String formatFractionCount(double value) {
+    final rounded = value.roundToDouble();
+    if ((value - rounded).abs() < 0.05) {
+      return '${rounded.round()}';
+    }
+    return value.toStringAsFixed(1);
+  }
 
   TeacherAttendanceRecord copyWith({
     String? teacherName,
@@ -117,6 +151,13 @@ class TeacherAttendanceRecord {
     List<String>? assignedClasses,
     AttendanceStatus? status,
     LeaveRequestStatus? leaveStatus,
+    DateTime? checkInTime,
+    double? distanceMeters,
+    bool? verifiedByGeofence,
+    String? remarks,
+    bool? isSyntheticAbsent,
+    int? shiftsMarked,
+    int? shiftsTotal,
   }) {
     return TeacherAttendanceRecord(
       id: id,
@@ -126,16 +167,18 @@ class TeacherAttendanceRecord {
       date: date,
       status: status ?? this.status,
       leaveStatus: leaveStatus ?? this.leaveStatus,
-      checkInTime: checkInTime,
+      checkInTime: checkInTime ?? this.checkInTime,
       leaveReason: leaveReason,
-      distanceMeters: distanceMeters,
-      verifiedByGeofence: verifiedByGeofence,
-      remarks: remarks,
+      distanceMeters: distanceMeters ?? this.distanceMeters,
+      verifiedByGeofence: verifiedByGeofence ?? this.verifiedByGeofence,
+      remarks: remarks ?? this.remarks,
       assignedClasses: assignedClasses ?? this.assignedClasses,
       isAdminOverride: isAdminOverride,
       overriddenBy: overriddenBy,
       overriddenAt: overriddenAt,
-      isSyntheticAbsent: isSyntheticAbsent,
+      isSyntheticAbsent: isSyntheticAbsent ?? this.isSyntheticAbsent,
+      shiftsMarked: shiftsMarked ?? this.shiftsMarked,
+      shiftsTotal: shiftsTotal ?? this.shiftsTotal,
     );
   }
 
@@ -211,6 +254,8 @@ class TeacherAttendanceRecord {
       isAdminOverride: isOverride,
       overriddenBy: json['overridden_by'] as String?,
       overriddenAt: overriddenAt,
+      shiftsMarked: (json['shifts_marked'] as num?)?.toInt() ?? 0,
+      shiftsTotal: (json['shifts_total'] as num?)?.toInt() ?? 0,
     );
   }
 

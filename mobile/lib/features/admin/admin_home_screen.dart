@@ -3379,6 +3379,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final pendingLeaves = _dailyAttendance.where((r) => r.isLeavePending).toList();
     final approvedLeaveCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.leave).length;
     final absentCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.absent).length;
+    final double presentFractionSum = _dailyAttendance.fold(0.0, (s, r) => s + r.presentFraction);
+    final double absentFractionSum = _dailyAttendance.fold(0.0, (s, r) => s + r.absentFraction);
     final flaggedClassCount = _dailyClassAttendance.where((c) => c.isFlaggedShift).length;
 
     final filteredClassShifts = _dailyClassAttendance.where((c) {
@@ -3411,7 +3413,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         final presentHighlight = EditorialTokens.present(isDark);
         final dayAveragePct = _dailyAttendance.isEmpty
             ? 0
-            : ((presentCount * 100) / _dailyAttendance.length).round();
+            : ((presentFractionSum * 100) / _dailyAttendance.length).round();
 
         final recordsColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3622,11 +3624,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     final statusColor = isPending
                         ? warningColor
                         : AppColors.statusColor(rec.status.code, isDark);
+                    final fractionTag = rec.shiftFractionLabel;
                     final statusText = isPending
                         ? 'Pending approval'
                         : rec.isLeaveDeclined
                             ? 'Declined · Absent'
-                            : rec.status.label;
+                            : (fractionTag != null
+                                ? '${rec.status.label} · $fractionTag'
+                                : rec.status.label);
                     final isCompactRow = constraints.maxWidth < 500;
 
                     String? detailLine;
@@ -3761,9 +3766,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         );
 
         final donutCard = IslamicDonutArchCard(
-          present: presentCount,
-          leave: approvedLeaveCount,
-          absent: absentCount,
+          present: presentFractionSum,
+          leave: approvedLeaveCount.toDouble(),
+          absent: absentFractionSum,
           averagePct: dayAveragePct,
           isDarkMode: isDark,
         );
@@ -3820,7 +3825,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ),
                         EditorialMetricItem(
                           label: 'Present',
-                          value: '$presentCount',
+                          value: TeacherAttendanceRecord.formatFractionCount(presentFractionSum),
                           valueColor: presentHighlight,
                           icon: Icons.check_rounded,
                         ),
@@ -3832,8 +3837,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ),
                         EditorialMetricItem(
                           label: 'Absent',
-                          value: '$absentCount',
-                          valueColor: absentCount > 0 ? dangerColor : textDark,
+                          value: TeacherAttendanceRecord.formatFractionCount(absentFractionSum),
+                          valueColor: absentFractionSum > 0 ? dangerColor : textDark,
                           icon: Icons.close_rounded,
                         ),
                       ],
@@ -4825,8 +4830,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final presentTotal = windowedHistory.where((r) => r.status == AttendanceStatus.present).length;
     final leaveTotal = windowedHistory.where((r) => r.status == AttendanceStatus.leave).length;
     final absentTotal = windowedHistory.where((r) => r.status == AttendanceStatus.absent).length;
+    final double presentFractionSum = windowedHistory.fold(0.0, (s, r) => s + r.presentFraction);
+    final double absentFractionSum = windowedHistory.fold(0.0, (s, r) => s + r.absentFraction);
     final recordedTotal = windowedHistory.length;
-    final ratePct = recordedTotal > 0 ? ((presentTotal / recordedTotal) * 100).round() : 0;
+    final ratePct = recordedTotal > 0 ? ((presentFractionSum / recordedTotal) * 100).round() : 0;
 
     final filtered = windowedHistory.where((r) {
       if (_recordFilter == 'Leaves') return r.status == AttendanceStatus.leave;
@@ -4916,10 +4923,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         EditorialSummaryMetric(
                           isDark: isDark,
                           items: [
-                            EditorialMetricItem(label: 'Present', value: '$presentTotal', valueColor: brandColor),
-                            EditorialMetricItem(label: 'Leave', value: '$leaveTotal', valueColor: leaveTotal > 0 ? warningColor : textDark),
-                            EditorialMetricItem(label: 'Flagged', value: '$flaggedShiftsCount', valueColor: flaggedShiftsCount > 0 ? warningColor : textDark),
-                            EditorialMetricItem(label: 'Absent', value: '$absentTotal', valueColor: absentTotal > 0 ? dangerColor : textDark),
+                            EditorialMetricItem(
+                              label: 'Present',
+                              value: TeacherAttendanceRecord.formatFractionCount(presentFractionSum),
+                              valueColor: brandColor,
+                            ),
+                            EditorialMetricItem(
+                              label: 'Leave',
+                              value: '$leaveTotal',
+                              valueColor: leaveTotal > 0 ? warningColor : textDark,
+                            ),
+                            EditorialMetricItem(
+                              label: 'Flagged',
+                              value: '$flaggedShiftsCount',
+                              valueColor: flaggedShiftsCount > 0 ? warningColor : textDark,
+                            ),
+                            EditorialMetricItem(
+                              label: 'Absent',
+                              value: TeacherAttendanceRecord.formatFractionCount(absentFractionSum),
+                              valueColor: absentFractionSum > 0 ? dangerColor : textDark,
+                            ),
                             EditorialMetricItem(label: 'Rate', value: '$ratePct%', valueColor: textDark),
                           ],
                         ),
@@ -4968,7 +4991,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 final sc = isPending
                                     ? warningColor
                                     : AppColors.statusColor(rec.status.code, isDark);
-                                final statusLabel = isPending ? 'Pending approval' : rec.status.label;
+                                final statusLabel = isPending
+                                    ? 'Pending approval'
+                                    : (rec.shiftFractionLabel != null
+                                        ? '${rec.status.label} · ${rec.shiftFractionLabel}'
+                                        : rec.status.label);
                                 final detail = rec.status == AttendanceStatus.present && rec.checkInTime != null
                                     ? 'In ${_formatTime(rec.checkInTime!)}'
                                     : (rec.leaveReason ?? rec.overrideReasonText);

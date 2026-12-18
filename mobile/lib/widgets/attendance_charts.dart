@@ -65,11 +65,11 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
     final absentColor = isDark ? AppColors.absentDark : AppColors.absent;
 
     final items = _windowRecords;
-    final presentCount = items.where((r) => r.status == AttendanceStatus.present).length;
-    final leaveCount = items.where((r) => r.status == AttendanceStatus.leave).length;
-    final absentCount = items.where((r) => r.status == AttendanceStatus.absent).length;
+    final double presentSum = items.fold(0.0, (s, r) => s + r.presentFraction);
+    final double leaveSum = items.where((r) => r.status == AttendanceStatus.leave).length.toDouble();
+    final double absentSum = items.fold(0.0, (s, r) => s + r.absentFraction);
     final total = items.length;
-    final ratePct = total > 0 ? ((presentCount / total) * 100).round() : 0;
+    final ratePct = total > 0 ? ((presentSum / total) * 100).round() : 0;
 
     final clampedSelected = (_selectedBarIndex != null && _selectedBarIndex! < items.length)
         ? _selectedBarIndex!
@@ -162,9 +162,9 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                     child: RepaintBoundary(
                       child: CustomPaint(
                         painter: _AttendanceDonutPainter(
-                          present: presentCount,
-                          leave: leaveCount,
-                          absent: absentCount,
+                          present: presentSum,
+                          leave: leaveSum,
+                          absent: absentSum,
                           presentColor: brandColor,
                           leaveColor: leaveColor,
                           absentColor: absentColor,
@@ -195,11 +195,11 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                   Expanded(
                     child: Column(
                       children: [
-                        _legendRow('Present', presentCount, total, brandColor, textDark, textMuted),
+                        _legendRow('Present', presentSum, total, brandColor, textDark, textMuted),
                         const SizedBox(height: 8),
-                        _legendRow('Leave', leaveCount, total, leaveColor, textDark, textMuted),
+                        _legendRow('Leave', leaveSum, total, leaveColor, textDark, textMuted),
                         const SizedBox(height: 8),
-                        _legendRow('Absent', absentCount, total, absentColor, textDark, textMuted),
+                        _legendRow('Absent', absentSum, total, absentColor, textDark, textMuted),
                       ],
                     ),
                   ),
@@ -273,11 +273,11 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                     final rec = items[i];
                     final isSel = clampedSelected == i;
                     final barCol = AppColors.statusColor(rec.status.code, isDark);
-                    final heightFactor = rec.status == AttendanceStatus.present
-                        ? 1.0
-                        : rec.status == AttendanceStatus.leave
-                            ? 0.64
-                            : 0.34;
+                    final heightFactor = rec.status == AttendanceStatus.leave
+                        ? 0.64
+                        : (rec.presentFraction > 0
+                            ? 0.34 + (0.66 * rec.presentFraction)
+                            : 0.34);
                     final barHeight = math.max(12.0, (plotHeight - 10) * heightFactor);
                     final showDay = useFixedCompactSlots ||
                         items.length <= 14 ||
@@ -386,8 +386,10 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
     );
   }
 
-  Widget _legendRow(String label, int count, int total, Color col, Color textDark, Color textMuted) {
-    final pct = total > 0 ? ((count / total) * 100).round() : 0;
+  Widget _legendRow(String label, num count, int total, Color col, Color textDark, Color textMuted) {
+    final val = count.toDouble();
+    final pct = total > 0 ? ((val / total) * 100).round() : 0;
+    final countText = TeacherAttendanceRecord.formatFractionCount(val);
     return Row(
       children: [
         Container(
@@ -400,7 +402,7 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
           child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textDark)),
         ),
         Text(
-          '$count',
+          countText,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
@@ -480,7 +482,9 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              '$dateStr · ${rec.status.label} ($detail)',
+              rec.shiftFractionLabel != null
+                  ? '$dateStr · ${rec.status.label} ${rec.shiftFractionLabel} ($detail)'
+                  : '$dateStr · ${rec.status.label} ($detail)',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textDark),
@@ -507,9 +511,9 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
 }
 
 class _AttendanceDonutPainter extends CustomPainter {
-  final int present;
-  final int leave;
-  final int absent;
+  final num present;
+  final num leave;
+  final num absent;
   final Color presentColor;
   final Color leaveColor;
   final Color absentColor;
@@ -529,7 +533,10 @@ class _AttendanceDonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final total = present + leave + absent;
+    final pVal = present.toDouble();
+    final lVal = leave.toDouble();
+    final aVal = absent.toDouble();
+    final total = pVal + lVal + aVal;
     final center = Offset(size.width / 2, size.height / 2);
     final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);
@@ -543,10 +550,10 @@ class _AttendanceDonutPainter extends CustomPainter {
     if (total <= 0) return;
 
     double startAngle = -math.pi / 2;
-    final segments = <(int, Color)>[
-      (present, presentColor),
-      (leave, leaveColor),
-      (absent, absentColor),
+    final segments = <(double, Color)>[
+      (pVal, presentColor),
+      (lVal, leaveColor),
+      (aVal, absentColor),
     ].where((s) => s.$1 > 0).toList();
 
     final hasGap = segments.length > 1;
@@ -579,9 +586,9 @@ class _AttendanceDonutPainter extends CustomPainter {
 
 /// Sanctuary Mihrab-Arch Donut Widget for the Admin Daily Overview panel.
 class IslamicDonutArchCard extends StatelessWidget {
-  final int present;
-  final int leave;
-  final int absent;
+  final num present;
+  final num leave;
+  final num absent;
   final int averagePct;
   final bool isDarkMode;
 
@@ -602,8 +609,12 @@ class IslamicDonutArchCard extends StatelessWidget {
     final trackColor = isDarkMode ? AppColors.darkRingTrack : AppColors.lightRingTrack;
     final textDark = EditorialTokens.text(isDarkMode);
     final textSub = EditorialTokens.subText(isDarkMode);
-    final total = present + leave + absent;
-    final dayPct = total > 0 ? ((present / total) * 100).round() : 0;
+    final pVal = present.toDouble();
+    final lVal = leave.toDouble();
+    final aVal = absent.toDouble();
+    final total = pVal + lVal + aVal;
+    final totalCount = total.round();
+    final dayPct = total > 0 ? ((pVal / total) * 100).round() : 0;
 
     return IslamicArchCard(
       isDark: isDarkMode,
@@ -653,7 +664,7 @@ class IslamicDonutArchCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '$averagePct% across $total faculty',
+            '$averagePct% across $totalCount staff',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
