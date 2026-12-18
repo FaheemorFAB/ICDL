@@ -43,8 +43,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   bool _hasNotificationPermission = false;
 
   // Section indices:
-  // 0=Attendance, 1=Timetable, 2=Subjects, 3=Teachers, 4=Records, 5=Geofence, 6=Audit
+  // 0=Attendance, 1=Shifts, 2=Subjects, 3=Staff, 4=Records, 5=Geofence, 6=Audit Log
   int _selectedSectionIndex = 0;
+  bool _isSidebarOpen = true;
 
   List<Subject> _subjects = [];
   bool _isLoadingSubjects = false;
@@ -2867,7 +2868,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final brandColor = EditorialTokens.primary(isDark);
-    final drawerBg = isDark ? const Color(0xFF0A2B21) : const Color(0xFF045840);
 
     final bodies = [
       _buildAttendanceTab(),
@@ -2895,16 +2895,28 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         return Scaffold(
           key: _scaffoldKey,
           backgroundColor: bg,
-          drawer: _buildDrawer(isDark, drawerBg),
+          drawer: isWide
+              ? null
+              : _buildDrawer(isDark, cardBg, border, brandColor, textDark, textMuted),
           appBar: AppBar(
             backgroundColor: bg,
             surfaceTintColor: Colors.transparent,
             foregroundColor: textDark,
             elevation: 0,
             leading: IconButton(
-              icon: Icon(Icons.menu_rounded, size: 22, color: textDark),
-              tooltip: 'Open Menu',
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              icon: Icon(
+                isWide
+                    ? (_isSidebarOpen ? Icons.menu_open_rounded : Icons.menu_rounded)
+                    : Icons.menu_rounded,
+                size: 22,
+                color: textDark,
+              ),
+              tooltip: isWide
+                  ? (_isSidebarOpen ? 'Collapse Menu' : 'Expand Menu')
+                  : 'Open Menu',
+              onPressed: isWide
+                  ? () => setState(() => _isSidebarOpen = !_isSidebarOpen)
+                  : () => _scaffoldKey.currentState?.openDrawer(),
             ),
             title: isWide
                 ? null
@@ -3002,7 +3014,28 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _buildDesktopSidebar(isDark, cardBg, border, brandColor, textDark, textMuted),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        width: _isSidebarOpen ? 244 : 0,
+                        child: ClipRect(
+                          child: _isSidebarOpen
+                              ? OverflowBox(
+                                  alignment: Alignment.topLeft,
+                                  minWidth: 244,
+                                  maxWidth: 244,
+                                  child: _buildDesktopSidebar(
+                                    isDark,
+                                    cardBg,
+                                    border,
+                                    brandColor,
+                                    textDark,
+                                    textMuted,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ),
                       Expanded(
                         child: EditorialPageTransitionSwitcher(
                           duration: const Duration(milliseconds: 240),
@@ -3169,17 +3202,24 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  Widget _buildDrawer(bool isDark, Color drawerBg) {
+  Widget _buildDrawer(
+    bool isDark,
+    Color cardBg,
+    Color border,
+    Color brandColor,
+    Color textDark,
+    Color textMuted,
+  ) {
     return Drawer(
       width: 268,
-      backgroundColor: drawerBg,
+      backgroundColor: cardBg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(20, 52, 20, 20),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.goldAccent.withValues(alpha: 0.3))),
+              border: Border(bottom: BorderSide(color: border)),
             ),
             child: Row(
               children: [
@@ -3189,17 +3229,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white,
-                    border: Border.all(color: AppColors.goldAccent, width: 1.5),
+                    border: Border.all(color: EditorialTokens.gold(isDark), width: 1.5),
                   ),
                   child: ClipOval(child: Image.asset('assets/images/logo.png', fit: BoxFit.cover)),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Super Admin', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                      Text('ICDL Console', style: TextStyle(color: Color(0xFF86EFAC), fontSize: 12)),
+                      Text('Super Admin', style: TextStyle(color: textDark, fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text('ICDL Console', style: TextStyle(color: textMuted, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -3225,16 +3265,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
-                        color: sel ? AppColors.goldAccent.withValues(alpha: 0.16) : Colors.transparent,
+                        color: sel
+                            ? (isDark ? const Color(0xFF1A5643) : EditorialTokens.bg(isDark))
+                            : Colors.transparent,
+                        border: sel ? Border.all(color: border) : null,
                       ),
                       child: Row(
                         children: [
-                          Icon(item.icon, size: 18, color: sel ? AppColors.goldAccent : Colors.white70),
+                          Icon(item.icon, size: 18, color: sel ? brandColor : textMuted),
                           const SizedBox(width: 12),
                           Text(
                             item.label,
                             style: TextStyle(
-                              color: sel ? Colors.white : Colors.white70,
+                              color: sel ? textDark : textMuted,
                               fontWeight: sel ? FontWeight.bold : FontWeight.w500,
                               fontSize: 14,
                             ),
@@ -3255,6 +3298,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   child: _drawerActionBtn(
                     icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
                     label: isDark ? 'Light' : 'Dark',
+                    isDark: isDark,
+                    textMuted: textMuted,
+                    border: border,
                     onTap: widget.onToggleTheme,
                   ),
                 ),
@@ -3263,6 +3309,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   child: _drawerActionBtn(
                     icon: Icons.logout_rounded,
                     label: 'Sign Out',
+                    isDark: isDark,
+                    textMuted: textMuted,
+                    border: border,
                     onTap: () {
                       Navigator.of(context).pop();
                       _confirmSignOut();
@@ -3281,23 +3330,31 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Widget _drawerActionBtn({
     required IconData icon,
     required String label,
+    required bool isDark,
+    required Color textMuted,
+    required Color border,
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
+    final fg = isDestructive ? AppColors.absent : textMuted;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          color: isDestructive ? Colors.red.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.08),
-          border: Border.all(color: isDestructive ? Colors.red.withValues(alpha: 0.35) : Colors.white.withValues(alpha: 0.15)),
+          color: isDestructive
+              ? Colors.red.withValues(alpha: isDark ? 0.16 : 0.08)
+              : EditorialTokens.bg(isDark),
+          border: Border.all(
+            color: isDestructive ? Colors.red.withValues(alpha: 0.30) : border,
+          ),
         ),
         child: Column(
           children: [
-            Icon(icon, color: isDestructive ? Colors.redAccent : Colors.white70, size: 18),
+            Icon(icon, color: fg, size: 18),
             const SizedBox(height: 3),
-            Text(label, style: TextStyle(color: isDestructive ? Colors.redAccent : Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600)),
+            Text(label, style: TextStyle(color: fg, fontSize: 10.5, fontWeight: FontWeight.w600)),
           ],
         ),
       ),

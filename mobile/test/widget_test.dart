@@ -656,8 +656,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Attendance'), findsWidgets);
+    expect(find.text('WORKSPACE'), findsOneWidget);
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.byType(FilterChip), findsNothing);
+
+    // Desktop hamburger collapses and expands sidebar without opening a mobile Drawer overlay
+    await tester.tap(find.byTooltip('Collapse Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.text('WORKSPACE'), findsNothing);
+
+    await tester.tap(find.byTooltip('Expand Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.text('WORKSPACE'), findsOneWidget);
 
     final sections = <MapEntry<String, String>>[
       const MapEntry('Shifts', 'Assign Shift'),

@@ -1280,7 +1280,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final brandColor = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
-    final drawerBg = isDark ? const Color(0xFF0A140F) : const Color(0xFF07583D);
+    final drawerBg = EditorialTokens.surface(isDark);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1328,7 +1328,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           key: _scaffoldKey,
           backgroundColor: bg,
           resizeToAvoidBottomInset: true,
-          drawer: _buildDrawer(isDark, drawerBg),
+          drawer: isDesktop ? null : _buildDrawer(isDark, drawerBg),
           bottomNavigationBar: isDesktop
               ? null
               : DecoratedBox(
@@ -1369,16 +1369,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                         padding: EdgeInsets.symmetric(horizontal: isDesktop ? 20 : 12, vertical: 10),
                         child: Row(
                           children: [
-                            IconButton(
-                              icon: Icon(Icons.menu_rounded, size: 21, color: textDark),
-                              tooltip: 'Menu',
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size(40, 40),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            if (!isDesktop) ...[
+                              IconButton(
+                                icon: Icon(Icons.menu_rounded, size: 21, color: textDark),
+                                tooltip: 'Menu',
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(40, 40),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                               ),
-                              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                            ),
-                            const SizedBox(width: 6),
+                              const SizedBox(width: 6),
+                            ],
                             Container(
                               width: 3,
                               height: 16,
@@ -1513,6 +1515,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   Widget _buildDrawer(bool isDark, Color drawerBg) {
+    final textDark = EditorialTokens.text(isDark);
+    final textMuted = EditorialTokens.subText(isDark);
+    final border = EditorialTokens.border(isDark);
+    final brand = EditorialTokens.primary(isDark);
     final metaParts = <String>[
       if ((_currentTeacher.issuedId ?? '').isNotEmpty) _currentTeacher.issuedId!,
       if ((_currentTeacher.department ?? '').isNotEmpty) _currentTeacher.department!,
@@ -1528,15 +1534,15 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           Container(
             padding: const EdgeInsets.fromLTRB(20, 52, 20, 20),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.16))),
+              border: Border(bottom: BorderSide(color: border)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'ICDL',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: brand,
                     fontWeight: FontWeight.w800,
                     fontSize: 20,
                     letterSpacing: 0.4,
@@ -1545,18 +1551,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 const SizedBox(height: 14),
                 Text(
                   _currentTeacher.fullName,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                  style: TextStyle(color: textDark, fontWeight: FontWeight.w700, fontSize: 16),
                 ),
                 const SizedBox(height: 4),
                 EditorialRoleBadge(
                   roleValue: _currentTeacher.role.value,
-                  isDark: true,
+                  isDark: isDark,
                   compact: true,
                 ),
                 const SizedBox(height: 6),
                 Text(
                   metaLine,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13),
+                  style: TextStyle(color: textMuted, fontSize: 13),
                 ),
               ],
             ),
@@ -1565,11 +1571,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
-                _buildDrawerStatusBadge(),
+                _buildDrawerStatusBadge(isDark, textMuted),
                 const SizedBox(height: 14),
-                _buildDrawerNavItem(icon: Icons.home_outlined, label: 'Today', index: 0),
+                _buildDrawerNavItem(isDark: isDark, icon: Icons.home_outlined, label: 'Today', index: 0),
                 const SizedBox(height: 4),
                 _buildDrawerNavItem(
+                  isDark: isDark,
                   icon: Icons.calendar_today_outlined,
                   label: 'Schedule',
                   index: 1,
@@ -1577,6 +1584,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 ),
                 const SizedBox(height: 4),
                 _buildDrawerNavItem(
+                  isDark: isDark,
                   icon: Icons.history_rounded,
                   label: 'History',
                   index: 2,
@@ -1591,6 +1599,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               children: [
                 Expanded(
                   child: _teacherDrawerBtn(
+                    isDark: isDark,
                     icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                     label: isDark ? 'Light' : 'Dark',
                     onTap: widget.onToggleTheme,
@@ -1599,6 +1608,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: _teacherDrawerBtn(
+                    isDark: isDark,
                     icon: Icons.logout_rounded,
                     label: 'Sign Out',
                     onTap: () {
@@ -1617,12 +1627,17 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   Widget _buildDrawerNavItem({
+    required bool isDark,
     required IconData icon,
     required String label,
     required int index,
     String? badge,
   }) {
     final isSelected = _selectedTabIndex == index;
+    final textDark = EditorialTokens.text(isDark);
+    final textMuted = EditorialTokens.subText(isDark);
+    final brand = EditorialTokens.primary(isDark);
+    final border = EditorialTokens.border(isDark);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1630,23 +1645,26 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           Navigator.pop(context);
           setState(() => _selectedTabIndex = index);
         },
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
           constraints: const BoxConstraints(minHeight: 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? Colors.white.withValues(alpha: 0.14) : Colors.transparent,
-            borderRadius: BorderRadius.circular(4),
+            color: isSelected
+                ? (isDark ? const Color(0xFF1A5643) : EditorialTokens.bg(isDark))
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: isSelected ? Border.all(color: border) : null,
           ),
           child: Row(
             children: [
-              Icon(icon, size: 19, color: isSelected ? Colors.white : Colors.white70),
+              Icon(icon, size: 19, color: isSelected ? brand : textMuted),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.white70,
+                    color: isSelected ? textDark : textMuted,
                     fontSize: 14,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -1656,12 +1674,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(4),
+                    color: brand.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
                     badge,
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: brand, fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
             ],
@@ -3594,7 +3612,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     );
   }
 
-  Widget _buildDrawerStatusBadge() {
+  Widget _buildDrawerStatusBadge(bool isDark, Color textMuted) {
     final evals = _todayClassEvaluations;
     final rec = _todayRecord;
     final status = rec?.status;
@@ -3602,29 +3620,29 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final String label;
     final IconData icon;
     if (rec?.isLeavePending == true) {
-      col = AppColors.leaveDark;
+      col = AppColors.leave;
       label = 'Leave Pending Approval';
       icon = Icons.hourglass_top_rounded;
     } else if (status == AttendanceStatus.leave) {
-      col = AppColors.leaveDark;
+      col = AppColors.leave;
       label = 'Leave Approved';
       icon = Icons.beach_access_rounded;
     } else if (evals.isNotEmpty) {
       final present = evals.where((e) => e.phase == ClassShiftPhase.present).length;
-      col = present == evals.length ? AppColors.emeraldLight : Colors.white70;
+      col = present == evals.length ? EditorialTokens.primary(isDark) : textMuted;
       label = '$present / ${evals.length} Shifts Present';
       icon = present == evals.length ? Icons.check_circle_rounded : Icons.schedule_rounded;
     } else {
-      col = Colors.white54;
+      col = textMuted;
       label = 'No Shifts Today';
       icon = Icons.calendar_today_outlined;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: col.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: col.withValues(alpha: 0.4)),
+        color: col.withValues(alpha: isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: col.withValues(alpha: 0.35)),
       ),
       child: Row(
         children: [
@@ -3644,32 +3662,39 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   Widget _teacherDrawerBtn({
+    required bool isDark,
     required IconData icon,
     required String label,
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
+    final muted = EditorialTokens.subText(isDark);
+    final fg = isDestructive ? AppColors.absent : muted;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(6),
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(4),
-          color: isDestructive ? Colors.red.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(6),
+          color: isDestructive
+              ? Colors.red.withValues(alpha: isDark ? 0.16 : 0.08)
+              : EditorialTokens.bg(isDark),
           border: Border.all(
-            color: isDestructive ? Colors.red.withValues(alpha: 0.35) : Colors.white.withValues(alpha: 0.15),
+            color: isDestructive
+                ? Colors.red.withValues(alpha: 0.30)
+                : EditorialTokens.border(isDark),
           ),
         ),
         child: Column(
           children: [
-            Icon(icon, color: isDestructive ? Colors.redAccent : Colors.white70, size: 18),
+            Icon(icon, color: fg, size: 18),
             const SizedBox(height: 3),
             Text(
               label,
               style: TextStyle(
-                color: isDestructive ? Colors.redAccent : Colors.white70,
+                color: fg,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
