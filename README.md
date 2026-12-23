@@ -1,29 +1,28 @@
-# Welcome to your Lovable project
+# ICDL Attendance & Management Portal
 
-This project was built with [Lovable](https://lovable.dev).
+Role-based attendance and shift management portal for the **Islamic Centre of Dawah & Learning (ICDL)** across Android and Web.
 
-## Build with Lovable
+## Latest Focus
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+**The latest focus of this repository is to improve UI/UX** — refining the interface to be clean, human, minimalistic, and responsive across mobile and desktop:
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- Circular one-tap shift check-in controls (**Red** until marked -> **Green** once verified within the 10m campus geofence) for **Fajr**, **Asr**, and **Maghrib** shifts
+- Concise typographic role badges (**`T`** for Teacher, **`M`** for Manager)
+- Single credential-based login screen with automatic role routing (`Super Admin`, `Manager`, `Teacher`)
+- Fractional daily attendance tracking (`markedShifts / scheduledShifts`) across KPIs, timelines, and daily status lists
+- Cohesive Sanctuary Light Mode & Obsidian Dark Mode theming with collapsible desktop navigation and theme-matched mobile drawers
+- Closed-app pre-shift reminders (`-15m`) and 3-sheet Excel (`.xls`) reporting
 
-## Development
+## Architecture
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+- **Frontend / Mobile (`mobile/`):** Flutter (Web & Android)
+- **Backend & Auth (`supabase_*.sql`):** Supabase (Auth, PostgreSQL, Row Level Security, RPC geofence validation)
+- **Serverless Push & Sync (`netlify/`):** Netlify Functions (Web Push & Android background sync)
+
+## Verification
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+cd mobile
+flutter analyze
+flutter test
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
