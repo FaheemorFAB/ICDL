@@ -1,4 +1,4 @@
-// app_colors.dart — Swiss-Inspired Editorial Minimalism Tokens (Light) + Obsidian (Dark).
+// app_colors.dart — Quiet Islamic minimalism Tokens (Light) + Obsidian (Dark).
 
 import 'package:material_ui/material_ui.dart';
 
@@ -6,36 +6,36 @@ class AppColors {
   // ---------------------------------------------------------------------------
   // BRAND — ICDL Sanctuary Emerald & Illuminated Gold Palette
   // ---------------------------------------------------------------------------
-  static const Color emeraldDeep    = Color(0xFF0A2E24);
-  static const Color emeraldDark    = Color(0xFF047857); // Light mode primary
-  static const Color emerald        = Color(0xFF047857);
+  static const Color emeraldDeep    = Color(0xFF0B211D);
+  static const Color emeraldDark    = Color(0xFF0F5047); // Light mode primary
+  static const Color emerald        = Color(0xFF0F5047);
   static const Color emeraldLight   = Color(0xFF34D399); // Verified vibrant green
-  static const Color darkAccentDeep = Color(0xFF1C5C47);
-  static const Color lighterGreen   = Color(0xFF047857);
+  static const Color darkAccentDeep = Color(0xFF1D473D);
+  static const Color lighterGreen   = Color(0xFF0F5047);
   static const Color emeraldVibrant = Color(0xFF34D399);
-  static const Color emeraldSoft    = Color(0xFFE6F4EE);
-  static const Color darkEmeraldSoft = Color(0xFF17513F);
-  static const Color mintSoft       = Color(0xFFE6F4EE);
-  static const Color mintBorder     = Color(0xFFC2DED1);
-  static const Color forestGreen    = Color(0xFF0D372B);
-  static const Color goldAccent     = Color(0xFFE5C56F); // Parchment Illuminated Gold
-  static const Color goldDarkText   = Color(0xFF0D372B); // Dark emerald ink on Gold
-  static const Color goldSoft       = Color(0xFFB48A28); // Antique brass for Light Mode
+  static const Color emeraldSoft    = Color(0xFFE5EEEB);
+  static const Color darkEmeraldSoft = Color(0xFF1B3A32);
+  static const Color mintSoft       = Color(0xFFE5EEEB);
+  static const Color mintBorder     = Color(0xFFC5D6D0);
+  static const Color forestGreen    = Color(0xFF0C2B26);
+  static const Color goldAccent     = Color(0xFFD4B678); // Parchment Illuminated Gold
+  static const Color goldDarkText   = Color(0xFF14201C); // Dark emerald ink on Gold
+  static const Color goldSoft       = Color(0xFF8A6D32); // Antique brass for Light Mode
 
   // ---------------------------------------------------------------------------
   // LIGHT MODE — Warm Limestone Ivory, Chalk & Emerald
   // ---------------------------------------------------------------------------
-  static const Color lightPrimary        = Color(0xFF047857);
-  static const Color lightBackground     = Color(0xFFF7F8F3);
+  static const Color lightPrimary        = Color(0xFF0F5047);
+  static const Color lightBackground     = Color(0xFFF6F7F4);
   static const Color lightSurface        = Color(0xFFFFFFFF);
   static const Color lightCard           = Color(0xFFFFFFFF);
-  static const Color lightCardMuted      = Color(0xFFEEF2EC);
+  static const Color lightCardMuted      = Color(0xFFEFF1ED);
   static const Color lightCardGlass      = Color(0xFFFCFDF9);
-  static const Color lightBorder         = Color(0xFFD8E2D9);
-  static const Color lightBorderSubtle   = Color(0xFFE7EDE7);
-  static const Color lightTextPrimary    = Color(0xFF0D1B15);
-  static const Color lightTextSecondary  = Color(0xFF4F6359);
-  static const Color lightTextMuted      = Color(0xFF63786E);
+  static const Color lightBorder         = Color(0xFFE0E4DE);
+  static const Color lightBorderSubtle   = Color(0xFFEAEDE8);
+  static const Color lightTextPrimary    = Color(0xFF14201C);
+  static const Color lightTextSecondary  = Color(0xFF4D5C57);
+  static const Color lightTextMuted      = Color(0xFF66746F);
   static const Color lightRingTrack      = Color(0xFFDCE5DD);
   static const Color lightTick           = Color(0xFFC7D0C9);
   static const Color lightAmberSoft      = Color(0xFFFAF1DA);
@@ -44,31 +44,31 @@ class AppColors {
   // ---------------------------------------------------------------------------
   // DARK MODE — Deep Sanctuary Emerald & Parchment Gold
   // ---------------------------------------------------------------------------
-  static const Color darkPrimary         = Color(0xFFE5C56F);
-  static const Color darkBackground      = Color(0xFF0D372B);
-  static const Color darkSurface         = Color(0xFF134737);
-  static const Color darkCard            = Color(0xFF134737);
-  static const Color darkCardMuted       = Color(0xFF185341);
-  static const Color darkCardGlass       = Color(0xFF154C3C);
-  static const Color darkBorder          = Color(0xFF246652);
-  static const Color darkBorderBright    = Color(0xFF317B64);
-  static const Color darkTextPrimary     = Color(0xFFF4F5F0);
-  static const Color darkTextSecondary   = Color(0xFF9FC0B2);
-  static const Color darkTextMuted       = Color(0xFF83AB9B);
-  static const Color darkRingTrack       = Color(0xFF1F5D4A);
-  static const Color darkTick            = Color(0xFF2B6F5A);
+  static const Color darkPrimary         = Color(0xFFD4B678);
+  static const Color darkBackground      = Color(0xFF0B1412);
+  static const Color darkSurface         = Color(0xFF111D1A);
+  static const Color darkCard            = Color(0xFF111D1A);
+  static const Color darkCardMuted       = Color(0xFF172522);
+  static const Color darkCardGlass       = Color(0xFF14211E);
+  static const Color darkBorder          = Color(0xFF22332F);
+  static const Color darkBorderBright    = Color(0xFF33493F);
+  static const Color darkTextPrimary     = Color(0xFFF1F2EE);
+  static const Color darkTextSecondary   = Color(0xFFA3B5AE);
+  static const Color darkTextMuted       = Color(0xFF859A92);
+  static const Color darkRingTrack       = Color(0xFF1E2F2A);
+  static const Color darkTick            = Color(0xFF2C423B);
   static const Color darkAmberSoft       = Color(0xFF332B15);
   static const Color darkRedSoft         = Color(0xFF3D2224);
 
   // ---------------------------------------------------------------------------
   // SEMANTIC STATUS COLOURS — Meaning-only, balanced contrast
   // ---------------------------------------------------------------------------
-  static const Color present      = Color(0xFF047857);
-  static const Color presentDark  = Color(0xFF34D399);
+  static const Color present      = Color(0xFF0F6B55);
+  static const Color presentDark  = Color(0xFF5CC9A0);
   static const Color absent       = Color(0xFFB3261E);
   static const Color absentDark   = Color(0xFFF87171);
   static const Color leave        = Color(0xFFB45309);
-  static const Color leaveDark    = Color(0xFFE5C56F);
+  static const Color leaveDark    = Color(0xFFD4B678);
   static const Color warning      = Color(0xFFB45309);
 
   static Color statusColor(String code, bool isDark) {

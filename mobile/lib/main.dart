@@ -267,7 +267,7 @@ class _IcdlAttendanceAppState extends State<IcdlAttendanceApp> {
           color: AppColors.lightCard,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
             side: const BorderSide(color: AppColors.lightBorder, width: 1.0),
           ),
         ),
@@ -349,7 +349,7 @@ class _IcdlAttendanceAppState extends State<IcdlAttendanceApp> {
           color: AppColors.darkCard,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
             side: const BorderSide(color: AppColors.darkBorder, width: 1.0),
           ),
         ),

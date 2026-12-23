@@ -80,7 +80,7 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: border),
       ),
       child: Column(

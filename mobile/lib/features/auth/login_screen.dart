@@ -145,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 height: 56,
                                 padding: const EdgeInsets.all(2.5),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(8),
                                   color: EditorialTokens.gold(isDark),
                                   border: Border.all(
                                     color: EditorialTokens.gold(isDark).withValues(alpha: 0.7),
@@ -153,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(9),
+                                    borderRadius: BorderRadius.circular(6),
                                     color: Colors.white,
                                   ),
                                   clipBehavior: Clip.antiAlias,
@@ -193,7 +193,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
                               color: cardBg,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: border),
                             ),
                             child: Column(
@@ -254,7 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         foregroundColor: EditorialTokens.ctaFg(isDark),
                                         elevation: 0,
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius: BorderRadius.circular(6),
                                         ),
                                       ),
                                       child: _isLoading
@@ -302,7 +302,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       margin: const EdgeInsets.fromLTRB(28, 8, 0, 28),
                       decoration: BoxDecoration(
                         color: panelBg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: panelBorder),
                       ),
                       clipBehavior: Clip.antiAlias,
@@ -399,7 +399,7 @@ class _LoginScreenState extends State<LoginScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: border),
       ),
       child: Row(
@@ -468,15 +468,15 @@ class _LoginScreenState extends State<LoginScreen> {
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               borderSide: BorderSide(color: border),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               borderSide: BorderSide(color: border),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               borderSide: BorderSide(color: brand, width: 1.5),
             ),
           ),

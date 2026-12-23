@@ -722,7 +722,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final btnBg = isDark ? const Color(0xFF1C8F68) : const Color(0xFF0A7A56);
+    final btnBg = isDark ? const Color(0xFF1C8F68) : const Color(0xFF0F6B55);
     final redCol = isDark ? AppColors.absentDark : AppColors.absent;
 
     final String title;
@@ -1059,7 +1059,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final reasonCtrl = TextEditingController();
     final isDark = widget.isDarkMode;
     final sheetBg = isDark ? const Color(0xFF141E19) : Colors.white;
-    final border = isDark ? const Color(0xFF25332B) : const Color(0xFFDDE3DE);
+    final border = isDark ? const Color(0xFF22332F) : const Color(0xFFDDE3DE);
     final textDark = isDark ? const Color(0xFFE8F0EA) : const Color(0xFF14201A);
     final textMuted = isDark ? const Color(0xFF8FA196) : const Color(0xFF5D6B63);
     final amber = isDark ? const Color(0xFFE3A73F) : const Color(0xFFA86A0C);
@@ -1375,7 +1375,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                 tooltip: 'Menu',
                                 style: IconButton.styleFrom(
                                   minimumSize: const Size(40, 40),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                 ),
                                 onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                               ),
@@ -1645,15 +1645,15 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           Navigator.pop(context);
           setState(() => _selectedTabIndex = index);
         },
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
           constraints: const BoxConstraints(minHeight: 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
-                ? (isDark ? const Color(0xFF1A5643) : EditorialTokens.bg(isDark))
+                ? (isDark ? const Color(0xFF1B3A32) : EditorialTokens.bg(isDark))
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
             border: isSelected ? Border.all(color: border) : null,
           ),
           child: Row(
@@ -1911,7 +1911,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             minimumSize: const Size(0, 36),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
           child: Text(
             ctaLabel,
@@ -1923,7 +1923,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
           decoration: BoxDecoration(
             color: softBg,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: border),
           ),
           child: stackAction
@@ -2021,7 +2021,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
-    final greenFill = isDark ? const Color(0xFF059669) : const Color(0xFF047857);
+    final greenFill = isDark ? const Color(0xFF059669) : const Color(0xFF0F5047);
     final redFill = isDark ? const Color(0xFFDC2626) : const Color(0xFFC62828);
     final amber = isDark ? AppColors.leaveDark : AppColors.leave;
 
@@ -2087,7 +2087,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
           decoration: BoxDecoration(
             color: cardBg,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: border, width: 1.2),
           ),
           child: Column(
@@ -2320,7 +2320,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () => setState(() => _selectedClassEntryId = slot.entry.id),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(6),
                     child: AnimatedContainer(
                       duration: _reducedMotion
                           ? Duration.zero
@@ -2330,7 +2330,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                         color: isTargeted
                             ? brand.withValues(alpha: isDark ? 0.10 : 0.05)
                             : cardBg,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: isTargeted ? brand : border,
                           width: 1.2,
@@ -2625,7 +2625,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 backgroundColor: EditorialTokens.primary(isDark),
                 foregroundColor: EditorialTokens.ctaFg(isDark),
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
             ),
           ),
@@ -2677,14 +2677,14 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         child: Container(
           decoration: BoxDecoration(
             color: cardBg,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
             border: Border.all(color: border),
           ),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: _isSubmittingLeave ? null : _openLeaveSheet,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 50),
                 child: Padding(
@@ -2799,13 +2799,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () => setState(() => _selectedWeekDay = weekdayNum),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(6),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 140),
                           padding: EdgeInsets.symmetric(vertical: narrowWeek ? 6 : 8),
                           decoration: BoxDecoration(
                             color: tileBg,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: tileBorder,
                               width: isSelected ? 1.5 : 1.0,
@@ -2864,8 +2864,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
 
   Widget _buildTodaysClassesPreview(bool isDark, Color textDark, Color textSub, Color textMuted) {
     final cardBg = isDark ? const Color(0xFF141E19) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF25332B) : const Color(0xFFDDE3DE);
-    final brandColor = isDark ? const Color(0xFF2EC28F) : const Color(0xFF0A7A56);
+    final cardBorder = isDark ? const Color(0xFF22332F) : const Color(0xFFDDE3DE);
+    final brandColor = isDark ? const Color(0xFF2EC28F) : const Color(0xFF0F6B55);
     final selectedWeekday = _activeSelectedWeekDay;
     final isViewingToday = selectedWeekday == _clockNow.weekday;
     final classes = _classesForWeekday(selectedWeekday);
@@ -2904,7 +2904,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     return Container(
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: cardBorder),
       ),
       child: ListView.separated(
@@ -2925,7 +2925,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 slot: slot,
                 isForToday: isViewingToday,
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
                 child: Row(
@@ -3043,7 +3043,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                         height: 40,
                         decoration: BoxDecoration(
                           color: brand.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Icon(Icons.event_available_outlined, color: brand, size: 20),
                       ),
@@ -3075,7 +3075,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: mutedBg,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: border),
                     ),
                     child: Column(
@@ -3084,7 +3084,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('Shift Window', style: TextStyle(fontSize: 12.5, color: textSub)),
-                            Text(
+                            const SizedBox(width: 12), Flexible(child: Text(
                               '${entry.startTime} – ${entry.endTime}',
                               style: TextStyle(
                                 fontSize: 13,
@@ -3092,7 +3092,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                 color: textDark,
                                 fontFeatures: const [FontFeature.tabularFigures()],
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -3100,7 +3100,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text('Check-In Alert', style: TextStyle(fontSize: 12.5, color: textSub)),
-                            Text(
+                            const SizedBox(width: 12), Flexible(child: Text(
                               '15m before ($reminderStr)',
                               style: TextStyle(
                                 fontSize: 12.5,
@@ -3108,7 +3108,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                 color: brand,
                                 fontFeatures: const [FontFeature.tabularFigures()],
                               ),
-                            ),
+                            )),
                           ],
                         ),
                         if (slot != null) ...[
@@ -3117,7 +3117,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text('Check-In Status', style: TextStyle(fontSize: 12.5, color: textSub)),
-                              Text(
+                              const SizedBox(width: 12), Flexible(child: Text(
                                 '${slot.badgeLabel} (${slot.inLabel})',
                                 style: TextStyle(
                                   fontSize: 12.5,
@@ -3125,7 +3125,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                   color: textDark,
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
-                              ),
+                              )),
                             ],
                           ),
                         ],
@@ -3151,7 +3151,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                           backgroundColor: brand,
                           foregroundColor: btnFg,
                           elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
                       ),
                     )
@@ -3168,7 +3168,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 side: BorderSide(color: border),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                               ),
                               child: Text('Select Shift', style: TextStyle(color: textDark, fontWeight: FontWeight.w700)),
                             ),
@@ -3184,7 +3184,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               side: BorderSide(color: brand),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                             ),
                             child: Text('Open Full Schedule', style: TextStyle(color: brand, fontWeight: FontWeight.w700)),
                           ),
@@ -3246,7 +3246,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 separatorBuilder: (_, _) => Divider(height: 1, color: cardBorder),
                 itemBuilder: (_, i) {
                   final item = _timetable[i];
-                  final shortDay = item.dayOfWeek.length >= 3 ? item.dayOfWeek.substring(0, 3) : item.dayOfWeek;
+                  final shortDay = TimetableEntry.formatShortDay(item.dayOfWeek);
                   final startShort = item.startTime.split(' ').first;
                   return EditorialEntrance(
                     index: i,
@@ -3257,7 +3257,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           SizedBox(
-                            width: 64,
+                            width: 72,
                             child: Text(
                               '$shortDay\n$startShort',
                               style: TextStyle(
@@ -3363,7 +3363,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: cardBg,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: cardBorder),
               ),
               child: ListView.separated(

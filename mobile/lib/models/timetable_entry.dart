@@ -29,6 +29,33 @@ class TimetableEntry {
 
   String get timeSlot => '$startTime - $endTime';
 
+  /// Compact weekday label without clipping words like `'Daily'` into `'Dai'`.
+  static String formatShortDay(String raw) {
+    final clean = raw.trim();
+    final lower = clean.toLowerCase();
+    if (lower == 'daily') return 'Daily';
+    if (lower == 'all') return 'All';
+    if (lower == 'monday - thursday') return 'Mon–Thu';
+    if (lower == 'friday & saturday') return 'Fri–Sat';
+    if (lower == 'saturday & sunday') return 'Sat–Sun';
+    if (lower == 'monday - friday') return 'Mon–Fri';
+    const fullDays = <String, String>{
+      'monday': 'Mon',
+      'tuesday': 'Tue',
+      'wednesday': 'Wed',
+      'thursday': 'Thu',
+      'friday': 'Fri',
+      'saturday': 'Sat',
+      'sunday': 'Sun',
+    };
+    if (fullDays.containsKey(lower)) return fullDays[lower]!;
+    if (clean.length <= 7) return clean;
+    return clean.split(',').map((part) {
+      final p = part.trim();
+      return fullDays[p.toLowerCase()] ?? p;
+    }).join(', ');
+  }
+
   factory TimetableEntry.fromJson(Map<String, dynamic> json) {
     return TimetableEntry(
       id: (json['id'] as String?) ??

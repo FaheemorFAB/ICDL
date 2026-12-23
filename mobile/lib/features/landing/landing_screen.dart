@@ -106,7 +106,7 @@ class _LandingScreenState extends State<LandingScreen> {
                               height: 36,
                               padding: const EdgeInsets.all(2),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(6),
                                 color: EditorialTokens.gold(isDark),
                                 border: Border.all(
                                   color: EditorialTokens.gold(isDark).withValues(alpha: 0.7),
@@ -180,7 +180,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                   foregroundColor: EditorialTokens.ctaFg(isDark),
                                   elevation: 0,
                                   padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                 ),
                               ),
                             ),
@@ -600,23 +600,14 @@ class _LandingScreenState extends State<LandingScreen> {
       children: [
         EditorialEntrance(
           index: 0,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 18, height: 1.5, color: brand),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'ISLAMIC CENTRE OF DAWAH & LEARNING',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.3,
-                    color: textMuted,
-                  ),
-                ),
-              ),
-            ],
+          child: Text(
+            'بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+            textDirection: TextDirection.rtl,
+            style: EditorialTokens.serifDisplay(
+              fontSize: 24,
+              color: EditorialTokens.gold(isDark),
+              height: 1.6,
+            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -668,7 +659,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     foregroundColor: EditorialTokens.ctaFg(isDark),
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ),
@@ -818,7 +809,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: surface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: border),
                     ),
                     child: Column(
@@ -845,7 +836,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: mutedSurface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: border),
                     ),
                     child: Column(
@@ -953,7 +944,7 @@ class _LandingScreenState extends State<LandingScreen> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: border),
       ),
       child: Column(
@@ -1009,7 +1000,7 @@ class _LandingScreenState extends State<LandingScreen> {
                       foregroundColor: EditorialTokens.ctaFg(widget.isDarkMode),
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                   )
                 : OutlinedButton.icon(

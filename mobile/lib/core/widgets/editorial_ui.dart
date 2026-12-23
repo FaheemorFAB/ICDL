@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../constants/app_colors.dart';
 
 class EditorialTokens {
-  static const double controlRadius = 8.0;
-  static const double cardRadius = 12.0;
+  static const double controlRadius = 6.0;
+  static const double cardRadius = 8.0;
   static const double mobileGutter = 20.0;
   static const double desktopGutter = 32.0;
   static const List<String> serifFallback = ['Amiri', 'Georgia', 'Times New Roman', 'serif'];
@@ -30,9 +30,9 @@ class EditorialTokens {
   static TextStyle serifDisplay({
     required double fontSize,
     required Color color,
-    FontWeight fontWeight = FontWeight.w700,
-    double letterSpacing = -0.3,
-    double height = 1.14,
+    FontWeight fontWeight = FontWeight.w400,
+    double letterSpacing = 0,
+    double height = 1.25,
   }) {
     return TextStyle(
       fontFamily: 'Amiri',
@@ -428,58 +428,32 @@ class EditorialSummaryMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = EditorialTokens.surface(isDark);
     final border = EditorialTokens.border(isDark);
     final text = EditorialTokens.text(isDark);
     final muted = EditorialTokens.muted(isDark);
 
-    Widget buildTile(EditorialMetricItem item, double valSize, EdgeInsets pad) {
+    Widget cell(EditorialMetricItem item, bool divided) {
       return Container(
         decoration: BoxDecoration(
-          color: surface,
-          borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
-          border: Border.all(color: border),
+          border: divided
+              ? BorderDirectional(start: BorderSide(color: border))
+              : null,
         ),
-        padding: pad,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    alignment: Alignment.centerLeft,
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      item.value,
-                      style: EditorialTokens.serifDisplay(
-                        fontSize: valSize,
-                        color: item.valueColor ?? text,
-                        height: 1.05,
-                        letterSpacing: -0.4,
-                      ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
-                    ),
-                  ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                item.value,
+                style: EditorialTokens.serifDisplay(
+                  fontSize: 26,
+                  color: item.valueColor ?? text,
                 ),
-                if (item.icon != null) ...[
-                  const SizedBox(width: 6),
-                  Icon(item.icon, size: 15, color: muted),
-                ],
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: muted,
               ),
             ),
+            Text(item.label, style: TextStyle(fontSize: 12, color: muted)),
           ],
         ),
       );
@@ -487,43 +461,25 @@ class EditorialSummaryMetric extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        if (w < 430 && items.length == 4) {
-          const tilePad = EdgeInsets.symmetric(horizontal: 14, vertical: 13);
-          return Column(
+        final perRow = constraints.maxWidth < 430 && items.length == 4
+            ? 2
+            : items.length;
+        return Container(
+          decoration: BoxDecoration(
+            border: Border.symmetric(horizontal: BorderSide(color: border)),
+          ),
+          child: Column(
             children: [
-              Row(
-                children: [
-                  Expanded(child: buildTile(items[0], 22, tilePad)),
-                  const SizedBox(width: 10),
-                  Expanded(child: buildTile(items[1], 22, tilePad)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(child: buildTile(items[2], 22, tilePad)),
-                  const SizedBox(width: 10),
-                  Expanded(child: buildTile(items[3], 22, tilePad)),
-                ],
-              ),
-            ],
-          );
-        }
-
-        return Row(
-          children: List.generate(items.length, (i) {
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: i == items.length - 1 ? 0 : 10),
-                child: buildTile(
-                  items[i],
-                  24,
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              for (var i = 0; i < items.length; i += perRow)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var j = i; j < i + perRow && j < items.length; j++)
+                      Expanded(child: cell(items[j], j > i)),
+                  ],
                 ),
-              ),
-            );
-          }),
+            ],
+          ),
         );
       },
     );
@@ -1132,7 +1088,7 @@ class EditorialTeacherTodaySkeleton extends StatelessWidget {
                     top: Radius.circular(140),
                     bottom: Radius.circular(14),
                   ),
-                  color: isDark ? const Color(0xFF134737) : const Color(0xFFEAF3EC),
+                  color: isDark ? const Color(0xFF111D1A) : const Color(0xFFEAF3EC),
                   border: Border.all(color: border, width: 1.5),
                 ),
               ),
@@ -1242,9 +1198,8 @@ class IslamicLatticeBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isDark
-        ? const Color(0xFF28735D).withValues(alpha: 0.20)
-        : const Color(0xFF047857).withValues(alpha: 0.045);
+    final color = AppColors.goldAccent.withValues(alpha: isDark ? 0.09 : 0.0);
+    final lightColor = AppColors.goldSoft.withValues(alpha: 0.11);
 
     return Stack(
       children: [
@@ -1252,7 +1207,7 @@ class IslamicLatticeBackground extends StatelessWidget {
           child: IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
-                painter: _IslamicStarLatticePainter(lineColor: color),
+                painter: _IslamicStarLatticePainter(lineColor: isDark ? color : lightColor),
               ),
             ),
           ),
@@ -1269,37 +1224,36 @@ class _IslamicStarLatticePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const cell = 72.0;
+    // Khatam tiling: eight-point stars (two overlaid squares) whose tips
+    // touch, leaving crosses between them. It fades out below the header.
+    const cell = 64.0;
+    const r = cell / 2;
+    const h = r * 0.7071;
+    final fade = size.height < 360 ? size.height : 360.0;
+    if (fade <= 0) return;
     final paint = Paint()
-      ..color = lineColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85;
+      ..strokeWidth = 0.8
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [lineColor, lineColor.withValues(alpha: 0)],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, fade));
 
-    final cols = (size.width / cell).ceil() + 1;
-    final rows = (size.height / cell).ceil() + 1;
-    const r = cell * 0.28;
-    const inner = r * 0.7071; // cos(45)
-
-    for (int row = 0; row < rows; row++) {
-      for (int col = 0; col < cols; col++) {
-        final cx = col * cell + cell * 0.5;
-        final cy = row * cell + cell * 0.5;
-        // 1st square (axis-aligned)
-        canvas.drawRect(
-          Rect.fromCenter(center: Offset(cx, cy), width: r * 1.4, height: r * 1.4),
-          paint,
-        );
-        // 2nd rotated square -> classical 8-pointed Rub el Hizb star
-        final path = Path()
-          ..moveTo(cx, cy - r)
-          ..lineTo(cx + r, cy)
-          ..lineTo(cx, cy + r)
-          ..lineTo(cx - r, cy)
-          ..close();
-        canvas.drawPath(path, paint);
-        canvas.drawCircle(Offset(cx, cy), inner * 0.28, paint);
+    final path = Path();
+    for (double y = 0; y < fade + cell; y += cell) {
+      for (double x = 0; x < size.width + cell; x += cell) {
+        final c = Offset(x, y);
+        path.addRect(Rect.fromCenter(center: c, width: h * 2, height: h * 2));
+        path.addPolygon([
+          c.translate(0, -r),
+          c.translate(r, 0),
+          c.translate(0, r),
+          c.translate(-r, 0),
+        ], true);
       }
     }
+    canvas.drawPath(path, paint);
   }
 
   @override
@@ -1461,42 +1415,10 @@ class IslamicStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: dotColor ?? textColor,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
-            ),
-          ),
-          if (locked) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.lock_outline_rounded, size: 11, color: textColor),
-          ],
-        ],
-      ),
+    return EditorialStatusText(
+      label: label,
+      color: dotColor ?? textColor,
+      locked: locked,
     );
   }
 }
@@ -1523,47 +1445,16 @@ class EditorialRoleBadge extends StatelessWidget {
     final String code = isManager ? 'M' : (isAdmin ? 'A' : 'T');
     final String semanticTitle = isManager ? 'Manager' : (isAdmin ? 'Admin' : 'Teacher');
 
-    final Color fg = isManager
-        ? (isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E))
-        : (isAdmin
-            ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
-            : (isDark ? AppColors.emeraldLight : AppColors.emeraldDark));
-    final Color bg = isManager
-        ? (isDark ? const Color(0x2EEAB308) : const Color(0xFFFEF3C7))
-        : (isAdmin
-            ? (isDark ? const Color(0x2494A3B8) : const Color(0xFFF1F5F9))
-            : (isDark ? const Color(0x2410B981) : const Color(0xFFECFDF5)));
-    final Color border = isManager
-        ? (isDark ? const Color(0x55EAB308) : const Color(0xFFFDE68A))
-        : (isAdmin
-            ? (isDark ? const Color(0x4094A3B8) : const Color(0xFFE2E8F0))
-            : (isDark ? const Color(0x4D10B981) : const Color(0xFFA7F3D0)));
-
-    final double size = compact ? 18 : 21;
-
     return Tooltip(
       message: semanticTitle,
       child: Semantics(
         label: semanticTitle,
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: border, width: 0.9),
-          ),
-          child: Text(
-            code,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: compact ? 10.5 : 11.5,
-              fontWeight: FontWeight.w800,
-              height: 1.0,
-              letterSpacing: 0,
-              color: fg,
-            ),
+        child: Text(
+          code,
+          style: EditorialTokens.serifDisplay(
+            fontSize: compact ? 14 : 16,
+            fontWeight: FontWeight.w700,
+            color: EditorialTokens.gold(isDark),
           ),
         ),
       ),

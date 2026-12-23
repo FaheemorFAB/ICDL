@@ -61,7 +61,7 @@ class ExcelExportService {
     <Interior/>
   </Style>
   <Style ss:ID="TitleBanner">
-    <Font ss:FontName="Calibri" ss:Size="14" ss:Bold="1" ss:Color="#047857"/>
+    <Font ss:FontName="Calibri" ss:Size="14" ss:Bold="1" ss:Color="#0F5047"/>
     <Alignment ss:Vertical="Center"/>
   </Style>
   <Style ss:ID="MetaLine">
@@ -70,7 +70,7 @@ class ExcelExportService {
   </Style>
   <Style ss:ID="Header">
     <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/>
-    <Interior ss:Color="#047857" ss:Pattern="Solid"/>
+    <Interior ss:Color="#0F5047" ss:Pattern="Solid"/>
     <Alignment ss:Vertical="Center" ss:WrapText="1"/>
     <Borders>
       <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#03543F"/>
@@ -93,17 +93,17 @@ class ExcelExportService {
     <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#14201A"/>
     <Interior ss:Color="#E2F1EA" ss:Pattern="Solid"/>
     <Borders>
-      <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#047857"/>
-      <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#047857"/>
+      <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0F5047"/>
+      <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0F5047"/>
     </Borders>
   </Style>
   <Style ss:ID="TotalNum">
-    <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#047857"/>
+    <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#0F5047"/>
     <Interior ss:Color="#E2F1EA" ss:Pattern="Solid"/>
     <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
     <Borders>
-      <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#047857"/>
-      <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#047857"/>
+      <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0F5047"/>
+      <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0F5047"/>
     </Borders>
   </Style>
 </Styles>''');

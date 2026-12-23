@@ -2194,4 +2194,58 @@ void main() {
     expect(find.text('0.5'), findsNWidgets(2));
     expect(find.textContaining('Present 1/2'), findsOneWidget);
   });
+
+  testWidgets('Schedule renders full Daily label instead of Dai on Staff and Admin tabs',
+      (WidgetTester tester) async {
+    expect(TimetableEntry.formatShortDay('Daily'), 'Daily');
+    expect(TimetableEntry.formatShortDay('Monday - Thursday'), 'Mon–Thu');
+    expect(TimetableEntry.formatShortDay('Friday & Saturday'), 'Fri–Sat');
+    expect(TimetableEntry.formatShortDay('Monday'), 'Mon');
+
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const teacher = UserProfile(
+      id: 'teacher-daily-1',
+      issuedId: 'T-901',
+      email: 'daily@icdl.edu',
+      fullName: 'Ustadh Anas',
+      role: UserRole.teacher,
+      department: 'Fiqh',
+    );
+    const dailySlot = TimetableEntry(
+      id: 'tt-daily-1',
+      teacherId: 'teacher-daily-1',
+      teacherName: 'Ustadh Anas',
+      subjectName: 'Fajr Quran Circle',
+      dayOfWeek: 'Daily',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Main Hall',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+          initialTimetableOverride: const [dailySlot],
+          initialClassAttendanceOverride: const [],
+          initialClassHistoryOverride: const [],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('Schedule'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Daily\n04:00'), findsOneWidget);
+    expect(find.textContaining('Dai\n'), findsNothing);
+  });
 }
