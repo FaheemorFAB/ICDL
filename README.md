@@ -10,7 +10,7 @@ Role-based attendance and shift management portal for the **Islamic Centre of Da
 - Concise typographic role badges (**`T`** for Teacher, **`M`** for Manager)
 - Single credential-based login screen with automatic role routing (`Super Admin`, `Manager`, `Teacher`)
 - Fractional daily attendance tracking (`markedShifts / scheduledShifts`) across KPIs, timelines, and daily status lists
-- Cohesive Sanctuary Light Mode & Obsidian Dark Mode theming with collapsible desktop navigation and theme-matched mobile drawers
+- Cohesive Sanctuary Light Mode & Obsidian Dark Mode theming with khatam star background, bundled `Amiri` & `Plus Jakarta Sans` typography, collapsible desktop navigation, and theme-matched mobile drawers
 - Closed-app pre-shift reminders (`-15m`) and 3-sheet Excel (`.xls`) reporting
 
 ## Architecture
