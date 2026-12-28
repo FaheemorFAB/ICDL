@@ -202,8 +202,18 @@ class ExcelExportService {
               c.isFlaggedShift ||
               c.status == ClassAttendanceStatus.absent)
           .length;
-      final leaves =
-          tDaily.where((d) => d.status == AttendanceStatus.leave).length;
+      final shiftLeaves = tClasses.where((c) => c.isLeaveApproved).length;
+      final legacyDayLeaves = tDaily.where((d) {
+        if (d.status != AttendanceStatus.leave) return false;
+        return !tClasses.any(
+          (c) =>
+              c.date.year == d.date.year &&
+              c.date.month == d.date.month &&
+              c.date.day == d.date.day &&
+              c.isLeaveApproved,
+        );
+      }).length;
+      final leaves = shiftLeaves + legacyDayLeaves;
 
       final denom = completed + incomplete;
       final ratePct = denom > 0 ? ((completed / denom) * 100).round() : 0;
@@ -317,7 +327,13 @@ class ExcelExportService {
       _strCell(buf, '${rec.scheduledStart} - ${rec.scheduledEnd}', style: 'Cell');
       _strCell(
         buf,
-        (rec.isPresent || rec.isCheckedIn) ? 'Present' : rec.status.label,
+        (rec.isPresent || rec.isCheckedIn)
+            ? 'Present'
+            : (rec.isLeavePending
+                ? 'Leave Pending'
+                : (rec.isLeaveApproved
+                    ? 'Leave Approved'
+                    : (rec.isLeaveDeclined ? 'Leave Declined' : rec.status.label))),
         style: 'Cell',
       );
       _strCell(buf, _arrivalLabel(rec.arrivalStatus), style: 'Cell');
@@ -333,7 +349,7 @@ class ExcelExportService {
       }
       _strCell(
         buf,
-        rec.remarks ?? rec.flaggedReason ?? '-',
+        rec.remarks ?? rec.leaveReason ?? rec.flaggedReason ?? '-',
         style: 'Cell',
       );
       buf.writeln('</Row>');
@@ -355,7 +371,7 @@ class ExcelExportService {
   ) {
     buf.writeln('<Worksheet ss:Name="Leaves &amp; Daily Notes">');
     buf.writeln('<Table>');
-    for (final w in [85, 80, 155, 110, 115, 210, 90, 180]) {
+    for (final w in [85, 80, 155, 110, 150, 115, 210, 90, 180]) {
       buf.writeln('<Column ss:AutoFitWidth="0" ss:Width="$w"/>');
     }
 
@@ -372,6 +388,7 @@ class ExcelExportService {
       'Faculty ID',
       'Faculty Name',
       'Department',
+      'Shift',
       'Status',
       'Leave Reason',
       'Logged Time',
@@ -382,6 +399,41 @@ class ExcelExportService {
       _strCell(buf, h, style: 'Header');
     }
     buf.writeln('</Row>');
+
+    for (final ClassAttendanceRecord rec in bundle.classRecords.where(
+      (c) => c.hasActiveLeave || c.isLeaveDeclined || c.isAdminOverride,
+    )) {
+      final t = teacherById[rec.teacherId];
+      final facultyName = rec.teacherName.isNotEmpty
+          ? rec.teacherName
+          : (t?.fullName ?? 'Faculty');
+      final facultyId = rec.teacherIssuedId.isNotEmpty
+          ? rec.teacherIssuedId
+          : (t?.issuedId ?? '-');
+      final dept = t?.department ?? 'Academic';
+      final shiftLabel = '${rec.subjectName} (${rec.scheduledStart}-${rec.scheduledEnd})';
+      final statusLabel = rec.isLeavePending
+          ? 'Leave Pending'
+          : (rec.isLeaveApproved
+              ? 'Leave Approved'
+              : (rec.isLeaveDeclined ? 'Leave Declined' : rec.status.label));
+
+      buf.writeln('<Row ss:Height="20">');
+      _strCell(buf, _fmtIso(rec.date), style: 'Cell');
+      _strCell(buf, facultyId, style: 'Cell');
+      _strCell(buf, facultyName, style: 'Cell');
+      _strCell(buf, dept, style: 'Cell');
+      _strCell(buf, shiftLabel, style: 'Cell');
+      _strCell(buf, statusLabel, style: 'Cell');
+      _strCell(buf, rec.leaveReason ?? '-', style: 'Cell');
+      _strCell(
+        buf,
+        rec.checkInTime != null ? _fmtTime12(rec.checkInTime!) : '-',
+        style: 'Cell',
+      );
+      _strCell(buf, rec.remarks ?? rec.flaggedReason ?? '-', style: 'Cell');
+      buf.writeln('</Row>');
+    }
 
     for (final TeacherAttendanceRecord rec in bundle.dailyRecords) {
       final t = teacherById[rec.teacherId];
@@ -401,6 +453,7 @@ class ExcelExportService {
       _strCell(buf, facultyId, style: 'Cell');
       _strCell(buf, facultyName, style: 'Cell');
       _strCell(buf, dept, style: 'Cell');
+      _strCell(buf, 'Full Day Summary', style: 'Cell');
       _strCell(buf, statusLabel, style: 'Cell');
       _strCell(buf, rec.leaveReason ?? '-', style: 'Cell');
       _strCell(

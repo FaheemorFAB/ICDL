@@ -110,18 +110,20 @@ class TeacherHomeScreen extends StatefulWidget {
     final checkInText = record?.checkInTime != null ? fmtDt(record!.checkInTime!) : null;
     final checkOutText = record?.checkOutTime != null ? fmtDt(record!.checkOutTime!) : null;
 
-    if (isOnLeaveToday || record?.isLeave == true) {
+    final bool slotPendingLeave = record?.isLeavePending == true;
+    final bool slotApprovedLeave = isOnLeaveToday || record?.isLeaveApproved == true;
+    if (slotPendingLeave || slotApprovedLeave) {
       return ClassShiftEvaluation(
         entry: entry,
         record: record,
         phase: ClassShiftPhase.leave,
         actionType: null,
-        badgeLabel: 'On Leave',
-        inLabel: checkInText ?? 'Leave',
+        badgeLabel: slotPendingLeave ? 'Leave Pending' : 'On Leave',
+        inLabel: checkInText ?? (slotPendingLeave ? 'Pending' : 'Leave'),
         outLabel: entry.endTime,
         subtitleHint: record?.leaveReason?.trim().isNotEmpty == true
             ? record!.leaveReason!.trim()
-            : 'Approved leave',
+            : (slotPendingLeave ? 'Awaiting approval' : 'Approved leave'),
         startMinutes: startMins,
         endMinutes: endMins,
       );
@@ -583,6 +585,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     return rec.isLeavePending || rec.isLeaveApproved || rec.status == AttendanceStatus.leave;
   }
 
+  Set<String> _onLeaveEntryIds() {
+    return _todayClassesAttendance
+        .where((c) => c.hasActiveLeave)
+        .map((c) => c.timetableEntryId)
+        .toSet();
+  }
+
   Set<String> _checkedInEntryIds() {
     return _todayClassesAttendance
         .where((c) => c.isPresent || c.isCheckedIn)
@@ -603,6 +612,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       initialTimetable: _timetable,
       initialSubjects: _currentTeacher.assignedClasses,
       isOnLeaveToday: _isOnLeaveToday,
+      onLeaveEntryIds: _onLeaveEntryIds,
       checkedInEntryIds: _checkedInEntryIds,
       checkedOutEntryIds: _checkedOutEntryIds,
       onAssignmentsChanged: (nextTimetable, nextSubjects) {
@@ -857,7 +867,11 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   Future<void> _handleClassAttendanceAction(ClassShiftEvaluation slot) async {
     final action = slot.actionType;
     if (action == null || _activeClassActionId != null) return;
-    if (_isOnLeaveToday() || _todayRecord?.isLockedByAdmin == true) {
+    if (slot.phase == ClassShiftPhase.leave ||
+        slot.record?.hasActiveLeave == true ||
+        slot.record?.isLockedByAdmin == true ||
+        _isOnLeaveToday() ||
+        _todayRecord?.isLockedByAdmin == true) {
       _triggerFailure('locked');
       return;
     }
@@ -1051,8 +1065,33 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   // ---------------------------------------------------------------------------
   // MOBBIN LEAVE REQUEST SHEET
   // ---------------------------------------------------------------------------
-  void _openLeaveSheet() {
-    if (_todayRecord?.isLockedByAdmin == true || _todayRecord?.status == AttendanceStatus.present) return;
+  List<TimetableEntry> _eligibleShiftsForLeave() {
+    final byId = _todayClassAttendanceMap;
+    return _todaysClasses.where((entry) {
+      final rec = byId[entry.id];
+      if (rec == null) return true;
+      return !rec.isPresent &&
+          !rec.isCheckedIn &&
+          !rec.hasActiveLeave &&
+          !rec.isLockedByAdmin;
+    }).toList();
+  }
+
+  void _openLeaveSheet({TimetableEntry? initialShift}) {
+    if (_todayRecord?.isLockedByAdmin == true || _isOnLeaveToday()) return;
+    final eligibleShifts = _eligibleShiftsForLeave();
+    if (eligibleShifts.isEmpty) return;
+
+    TimetableEntry selectedShift = eligibleShifts.first;
+    final preferredId = initialShift?.id ?? _selectedClassEntryId;
+    if (preferredId != null) {
+      for (final s in eligibleShifts) {
+        if (s.id == preferredId) {
+          selectedShift = s;
+          break;
+        }
+      }
+    }
 
     const reasons = ['Not feeling well', 'Family matter', 'Travel', 'Other'];
     String? pickedReason;
@@ -1098,15 +1137,78 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Request leave',
+                        'Request shift leave',
                         style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: textDark),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pick a quick reason or write your own.',
-                        style: TextStyle(fontSize: 14, color: textMuted),
+                        'Leave applies only to the selected shift. Other shifts today remain open.',
+                        style: TextStyle(fontSize: 13.5, color: textMuted),
                       ),
                       const SizedBox(height: 14),
+                      Text(
+                        'Select shift',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMuted),
+                      ),
+                      const SizedBox(height: 6),
+                      ...eligibleShifts.map((shift) {
+                        final isSel = selectedShift.id == shift.id;
+                        final preset = StandardShiftSpec.matchName(shift.startTime, shift.endTime);
+                        final timeLabel = preset != null
+                            ? '$preset · ${shift.startTime} – ${shift.endTime}'
+                            : '${shift.startTime} – ${shift.endTime}';
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: InkWell(
+                            onTap: () => setSheetState(() => selectedShift = shift),
+                            borderRadius: BorderRadius.circular(4),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: isSel ? amberSoft : Colors.transparent,
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: isSel ? amber : border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    isSel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                    size: 18,
+                                    color: isSel ? amber : textMuted,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          shift.subjectName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: textDark,
+                                          ),
+                                        ),
+                                        Text(
+                                          timeLabel,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: textMuted,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 8),
                       GridView.count(
                         crossAxisCount: 2,
                         crossAxisSpacing: 8,
@@ -1199,29 +1301,48 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                               ? null
                               : () async {
                                   final reason = effectiveReason;
+                                  final shift = selectedShift;
                                   final navigator = Navigator.of(ctx);
                                   setState(() => _isSubmittingLeave = true);
                                   try {
-                                    await _service.submitTeacherLeave(reason: reason);
+                                    final now = DateTime.now();
+                                    final res = await _service.submitShiftLeave(
+                                      timetableEntryId: shift.id,
+                                      reason: reason,
+                                      date: now,
+                                    );
                                     if (ctx.mounted) navigator.pop();
                                     if (mounted) {
-                                      final now = DateTime.now();
+                                      final newRec = ClassAttendanceRecord(
+                                        id: res['attendance_id']?.toString() ??
+                                            'shift-leave-${shift.id}-${now.millisecondsSinceEpoch}',
+                                        timetableEntryId: shift.id,
+                                        teacherId: _currentTeacher.id,
+                                        teacherName: _currentTeacher.fullName,
+                                        teacherIssuedId: _currentTeacher.issuedId ?? '',
+                                        campusId: _campus.id,
+                                        subjectName: shift.subjectName,
+                                        room: shift.room,
+                                        date: DateTime(now.year, now.month, now.day),
+                                        scheduledStart: shift.startTime,
+                                        scheduledEnd: shift.endTime,
+                                        status: ClassAttendanceStatus.absent,
+                                        leaveStatus: 'pending',
+                                        leaveReason: reason,
+                                      );
                                       setState(() {
                                         _isSubmittingLeave = false;
                                         _checkInErrorCode = null;
-                                        _todayRecord = TeacherAttendanceRecord(
-                                          id: _todayRecord?.id ?? 'leave-${now.millisecondsSinceEpoch}',
-                                          teacherId: _currentTeacher.id,
-                                          teacherName: _currentTeacher.fullName,
-                                          teacherIssuedId: _currentTeacher.issuedId ?? '',
-                                          date: DateTime(now.year, now.month, now.day),
-                                          status: AttendanceStatus.absent,
-                                          leaveReason: reason,
-                                          leaveStatus: LeaveRequestStatus.pending,
-                                        );
+                                        _classActionFeedback =
+                                            'Shift leave requested for ${shift.subjectName}. Other shifts remain open.';
+                                        _todayClassesAttendance = [
+                                          ..._todayClassesAttendance
+                                              .where((c) => c.timetableEntryId != shift.id),
+                                          newRec,
+                                        ];
                                       });
-                                        _syncEventNotificationEngine();
-                                        _syncAssignmentMonitor();
+                                      _syncEventNotificationEngine();
+                                      _syncAssignmentMonitor();
                                       _loadData();
                                     }
                                   } catch (_) {
@@ -1241,7 +1362,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                           ),
                           child: Text(
-                            _isSubmittingLeave ? 'Sending...' : 'Send request',
+                            _isSubmittingLeave ? 'Sending...' : 'Send shift leave request',
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -2209,10 +2330,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                     ] else if (heroIsLeave) ...[
                                       const Icon(Icons.event_busy_outlined, size: 30, color: Colors.white),
                                       const SizedBox(height: 6),
-                                      const Text(
-                                        'On Leave',
+                                      Text(
+                                        selected.badgeLabel,
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,
@@ -2418,12 +2539,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   bool _shouldShowLeaveTrigger() {
-    final rec = _todayRecord;
-    if (rec == null) return true;
-    if (rec.isLockedByAdmin) return false;
-    if (rec.status == AttendanceStatus.present || rec.status == AttendanceStatus.leave) return false;
-    if (rec.isLeavePending) return false;
-    return true;
+    if (_isOnLeaveToday()) return false;
+    if (_todayRecord?.isLockedByAdmin == true) return false;
+    return _eligibleShiftsForLeave().isNotEmpty;
   }
 
   Widget _buildCompactProfileHeader(bool isDark, Color textDark, Color textSub, Color textMuted) {
@@ -2695,12 +2813,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          "Can't make it today?",
+                          'Need leave for a specific shift?',
                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: textDark),
                         ),
                       ),
                       Text(
-                        'Submit',
+                        'Request',
                         style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brand),
                       ),
                       const SizedBox(width: 4),
@@ -3174,6 +3292,27 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                             ),
                           ),
                           const SizedBox(width: 10),
+                          if (slot.record?.isPresent != true &&
+                              slot.record?.isCheckedIn != true &&
+                              slot.record?.hasActiveLeave != true &&
+                              slot.record?.isLockedByAdmin != true &&
+                              !_isOnLeaveToday()) ...[
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  _openLeaveSheet(initialShift: entry);
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  side: BorderSide(color: border),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                ),
+                                child: Text('Request Leave', style: TextStyle(color: textDark, fontWeight: FontWeight.w700)),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
                         ],
                         Expanded(
                           child: OutlinedButton(
@@ -3428,16 +3567,26 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     } else if (rec.isFlaggedShift) {
       statusWord = 'Flagged';
       statusColor = isDark ? AppColors.leaveDark : AppColors.leave;
-    } else if (rec.isLeave) {
-      statusWord = 'Leave';
+    } else if (rec.isLeavePending) {
+      statusWord = 'Leave Pending';
       statusColor = isDark ? AppColors.leaveDark : AppColors.leave;
+    } else if (rec.isLeaveApproved) {
+      statusWord = 'On Leave';
+      statusColor = isDark ? AppColors.leaveDark : AppColors.leave;
+    } else if (rec.isLeaveDeclined) {
+      statusWord = 'Leave Declined';
+      statusColor = isDark ? AppColors.absentDark : AppColors.absent;
     } else {
       statusWord = 'Absent';
       statusColor = isDark ? AppColors.absentDark : AppColors.absent;
     }
 
-    final timeLine = rec.isLeave
-        ? (rec.leaveReason?.isNotEmpty == true ? rec.leaveReason! : 'Approved leave')
+    final timeLine = (rec.hasActiveLeave || rec.isLeaveDeclined)
+        ? (rec.leaveReason?.isNotEmpty == true
+            ? rec.leaveReason!
+            : (rec.isLeavePending
+                ? 'Awaiting Super Admin approval'
+                : (rec.isLeaveApproved ? 'Approved leave' : 'Leave declined')))
         : (outStr != null ? 'In $inStr · Out $outStr' : 'In $inStr');
 
     final highlightBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;

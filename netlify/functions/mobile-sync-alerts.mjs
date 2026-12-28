@@ -112,7 +112,7 @@ export default async function handler(request) {
           { method: 'GET', headers },
         ),
         fetch(
-          `${supabaseUrl}/rest/v1/class_attendance?teacher_id=eq.${encodeURIComponent(userId)}&date=eq.${todayStr}&select=id,timetable_entry_id,subject_name,status,check_in_time,updated_at`,
+          `${supabaseUrl}/rest/v1/class_attendance?teacher_id=eq.${encodeURIComponent(userId)}&select=id,timetable_entry_id,subject_name,scheduled_start,scheduled_end,status,leave_status,leave_reviewed_at,date,check_in_time,updated_at&date=gte.${todayStr}`,
           { method: 'GET', headers },
         ),
         fetch(
@@ -122,21 +122,27 @@ export default async function handler(request) {
       ]);
 
       const ttRows = ttRes.ok ? await ttRes.json() : [];
-      const caRows = caRes.ok ? await caRes.json() : [];
+      const caRowsAll = caRes.ok ? await caRes.json() : [];
+      const caRows = (Array.isArray(caRowsAll) ? caRowsAll : []).filter((r) => r.date === todayStr);
       const taRows = taRes.ok ? await taRes.json() : [];
 
       const attBySlot = new Map();
-      for (const r of Array.isArray(caRows) ? caRows : []) {
+      for (const r of caRows) {
         attBySlot.set(r.timetable_entry_id, r);
       }
 
       const onLeaveToday = Array.isArray(taRows)
         ? taRows.some((r) => r.status === 'L' || r.leave_status === 'pending' || r.leave_status === 'approved')
         : false;
+      const leaveEntryIds = caRows
+        .filter((r) => r.status === 'L' || r.leave_status === 'pending' || r.leave_status === 'approved')
+        .map((r) => r.timetable_entry_id)
+        .filter(Boolean);
 
       const timetable = (Array.isArray(ttRows) ? ttRows : []).map((t) => {
         const rec = attBySlot.get(t.id);
         const marked = Boolean(rec && (rec.status === 'P' || rec.status === 'checked_in'));
+        const onLeave = Boolean(rec && (rec.status === 'L' || rec.leave_status === 'pending' || rec.leave_status === 'approved'));
         return {
           id: t.id,
           subject: t.subject_name,
@@ -146,6 +152,7 @@ export default async function handler(request) {
           dayOfWeek: t.day_of_week,
           checkedIn: marked,
           checkedOut: marked,
+          onLeave,
         };
       });
 
@@ -170,6 +177,16 @@ export default async function handler(request) {
           });
         }
       }
+      for (const ca of Array.isArray(caRowsAll) ? caRowsAll : []) {
+        if ((ca.leave_status === 'approved' || ca.leave_status === 'declined') && ca.leave_reviewed_at && ca.leave_reviewed_at > sinceIso) {
+          events.push({
+            event_key: `shift_leave_${ca.id}_${ca.leave_status}`,
+            title: ca.leave_status === 'approved' ? `Shift Leave Approved — ${ca.subject_name}` : `Shift Leave Declined — ${ca.subject_name}`,
+            body: `${ca.scheduled_start} - ${ca.scheduled_end} on ${ca.date} was ${ca.leave_status}.`,
+            channel: 'icdl_class_assignments',
+          });
+        }
+      }
 
       return Response.json({
         success: true,
@@ -177,6 +194,7 @@ export default async function handler(request) {
         today: todayStr,
         server_ms: Date.now(),
         on_leave_today: onLeaveToday,
+        leave_entry_ids: leaveEntryIds,
         timetable,
         events,
       });
@@ -185,7 +203,7 @@ export default async function handler(request) {
     // super_admin fallback
     const [caRes, taRes, profsRes] = await Promise.all([
       fetch(
-        `${supabaseUrl}/rest/v1/class_attendance?date=eq.${todayStr}&select=id,teacher_id,subject_name,scheduled_start,scheduled_end,status,check_in_time,updated_at`,
+        `${supabaseUrl}/rest/v1/class_attendance?date=eq.${todayStr}&select=id,teacher_id,subject_name,scheduled_start,scheduled_end,status,leave_status,leave_reason,check_in_time,updated_at,created_at`,
         { method: 'GET', headers },
       ),
       fetch(
@@ -203,13 +221,23 @@ export default async function handler(request) {
     }
     const events = [];
     for (const ca of (caRes.ok ? await caRes.json() : []) || []) {
-      const ts = ca.check_in_time || ca.updated_at;
+      const ts = ca.check_in_time || ca.updated_at || ca.created_at;
       if (ts && ts > sinceIso && (ca.status === 'checked_in' || ca.status === 'P')) {
         const name = nameMap.get(ca.teacher_id) || 'Staff';
         events.push({
           event_key: `adm_cls_${ca.id}_${ca.status}`,
           title: `Shift Check-In — ${name}`,
           body: `${ca.subject_name} · ${ca.scheduled_start} - ${ca.scheduled_end}`,
+          channel: 'icdl_admin_attendance',
+        });
+      }
+      const lTs = ca.updated_at || ca.created_at;
+      if (lTs && lTs > sinceIso && ca.leave_status === 'pending') {
+        const name = nameMap.get(ca.teacher_id) || 'Staff';
+        events.push({
+          event_key: `adm_shift_leave_${ca.id}_${ca.leave_status}`,
+          title: `Shift Leave Request — ${name}`,
+          body: `${ca.subject_name} (${ca.scheduled_start} - ${ca.scheduled_end}) · ${ca.leave_reason || 'No reason'}`,
           channel: 'icdl_admin_attendance',
         });
       }

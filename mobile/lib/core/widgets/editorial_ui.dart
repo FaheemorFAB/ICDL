@@ -602,6 +602,7 @@ class EditorialStatusText extends StatelessWidget {
 class EditorialLeaveRequestRow extends StatelessWidget {
   final String teacherName;
   final String teacherId;
+  final String? shiftLabel;
   final String reason;
   final VoidCallback onApprove;
   final VoidCallback onDecline;
@@ -612,6 +613,7 @@ class EditorialLeaveRequestRow extends StatelessWidget {
     super.key,
     required this.teacherName,
     required this.teacherId,
+    this.shiftLabel,
     required this.reason,
     required this.onApprove,
     required this.onDecline,
@@ -644,6 +646,17 @@ class EditorialLeaveRequestRow extends StatelessWidget {
                 color: text,
               ),
             ),
+            if ((shiftLabel ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                shiftLabel!,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: primary,
+                ),
+              ),
+            ],
             const SizedBox(height: 3),
             Text(
               metaLine,

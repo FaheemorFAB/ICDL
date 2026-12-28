@@ -576,19 +576,9 @@ void main() {
     expect(find.text('Tap to\nmark present'), findsNothing);
     expect(find.text('No shifts scheduled today'), findsOneWidget);
     expect(find.text('View full schedule'), findsOneWidget);
-    expect(find.text("Can't make it today?"), findsOneWidget);
+    expect(find.text('Need leave for a specific shift?'), findsNothing);
     expect(find.text('This week'), findsOneWidget);
     expect(find.text('Full schedule'), findsOneWidget);
-
-    await tester.ensureVisible(find.text("Can't make it today?"));
-    await tester.tap(find.text("Can't make it today?"));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Request leave'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Write your reason for leave...'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
 
     // Verify notification sheet hugs content height cleanly and has a Back button
     await tester.tap(find.byTooltip('Notifications'));
@@ -2247,5 +2237,231 @@ void main() {
 
     expect(find.text('Daily\n04:00'), findsOneWidget);
     expect(find.textContaining('Dai\n'), findsNothing);
+  });
+
+  test('Shift-wise leave isolates shift evaluation, -15m reminders, daily fractions, and Excel export', () async {
+    SharedPreferences.setMockInitialValues({});
+    const staff = UserProfile(
+      id: 'teacher-sl-1',
+      issuedId: 'T-202',
+      email: 'sl@icdl.edu',
+      fullName: 'UstadhBilal',
+      role: UserRole.teacher,
+      department: 'Quran',
+    );
+    const fajrSlot = TimetableEntry(
+      id: 'sl-fajr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      subjectName: 'Fajr Tajweed',
+      dayOfWeek: 'Daily',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Hall A',
+    );
+    const asrSlot = TimetableEntry(
+      id: 'sl-asr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      subjectName: 'Asr Hadith',
+      dayOfWeek: 'Daily',
+      startTime: '03:00 PM',
+      endTime: '05:30 PM',
+      room: 'Hall B',
+    );
+
+    final testDay = DateTime(2026, 12, 14, 15, 5); // Monday 3:05 PM (Asr window open)
+    final fajrPendingLeave = ClassAttendanceRecord(
+      id: 'ca-sl-1',
+      timetableEntryId: 'sl-fajr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      teacherIssuedId: 'T-202',
+      campusId: 'c-1',
+      subjectName: 'Fajr Tajweed',
+      room: 'Hall A',
+      date: testDay,
+      scheduledStart: '04:00 AM',
+      scheduledEnd: '08:00 AM',
+      status: ClassAttendanceStatus.absent,
+      leaveStatus: 'pending',
+      leaveReason: 'Medical checkup',
+    );
+
+    // 1. Evaluate slots independently
+    final fajrEval = TeacherHomeScreen.evaluateClassSlot(
+      entry: fajrSlot,
+      record: fajrPendingLeave,
+      now: testDay,
+    );
+    final asrEval = TeacherHomeScreen.evaluateClassSlot(
+      entry: asrSlot,
+      record: null,
+      now: testDay,
+    );
+    expect(fajrEval.phase, ClassShiftPhase.leave);
+    expect(fajrEval.badgeLabel, 'Leave Pending');
+    expect(fajrEval.actionType, isNull);
+    expect(asrEval.phase, ClassShiftPhase.checkinOpen);
+    expect(asrEval.actionType, 'CHECK_IN');
+
+    // 2. Notification reminders suppress ONLY Fajr when on shift leave; Asr still fires at -15m
+    final notifications = NotificationService();
+    notifications.clearInbox();
+    await notifications.beginSession(role: UserRole.teacher, userId: 'teacher-sl-1');
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 'teacher-sl-1',
+      timetable: const [fajrSlot, asrSlot],
+      leaveEntryIds: const {'sl-fajr'},
+      nowOverride: DateTime(2026, 12, 14, 3, 48), // 12m before Fajr
+    );
+    expect(notifications.inbox.value, isEmpty);
+
+    await notifications.evaluateUpcomingClassRemindersNow(
+      teacherId: 'teacher-sl-1',
+      timetable: const [fajrSlot, asrSlot],
+      leaveEntryIds: const {'sl-fajr'},
+      nowOverride: DateTime(2026, 12, 14, 14, 48), // 12m before Asr
+    );
+    expect(notifications.inbox.value.length, 1);
+    expect(notifications.inbox.value.first.title, 'Shift Starting in 15m — Asr Hadith');
+    await notifications.stopAll();
+
+    // 3. Daily summary & Excel export reflect shift-wise leaves cleanly
+    final approvedFajrLeave = fajrPendingLeave.copyWith(
+      status: ClassAttendanceStatus.leave,
+      leaveStatus: 'approved',
+    );
+    final asrPresent = ClassAttendanceRecord(
+      id: 'ca-sl-2',
+      timetableEntryId: 'sl-asr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      teacherIssuedId: 'T-202',
+      campusId: 'c-1',
+      subjectName: 'Asr Hadith',
+      room: 'Hall B',
+      date: testDay,
+      scheduledStart: '03:00 PM',
+      scheduledEnd: '05:30 PM',
+      status: ClassAttendanceStatus.present,
+      checkInTime: DateTime(2026, 12, 14, 15, 2),
+    );
+    final mixedDay = SupabaseService.resolveDailyRecordWithShifts(
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      teacherIssuedId: 'T-202',
+      assignedClasses: const ['Fajr Tajweed', 'Asr Hadith'],
+      date: testDay,
+      teacherTimetable: const [fajrSlot, asrSlot],
+      dayClassRecords: [approvedFajrLeave, asrPresent],
+    );
+    expect(mixedDay.status, AttendanceStatus.present);
+    expect(mixedDay.shiftFractionLabel, '1/2');
+
+    final xml = ExcelExportService.buildWorkbookXml(
+      AttendanceExportBundle(
+        fromDate: DateTime(2026, 12, 14),
+        toDate: DateTime(2026, 12, 14),
+        teachers: const [staff],
+        timetable: const [fajrSlot, asrSlot],
+        classRecords: [approvedFajrLeave, asrPresent],
+        dailyRecords: [mixedDay],
+      ),
+    );
+    expect(xml, contains('Leave Approved'));
+    expect(xml, contains('Fajr Tajweed (04:00 AM-08:00 AM)'));
+  });
+
+  testWidgets('TeacherHomeScreen shift-leave sheet excludes already requested shift and keeps open shifts selectable',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const staff = UserProfile(
+      id: 'teacher-sl-1',
+      issuedId: 'T-202',
+      email: 'sl@icdl.edu',
+      fullName: 'UstadhBilal',
+      role: UserRole.teacher,
+      department: 'Quran',
+    );
+    const fajrSlot = TimetableEntry(
+      id: 'sl-fajr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      subjectName: 'Fajr Tajweed',
+      dayOfWeek: 'Daily',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Hall A',
+    );
+    const asrSlot = TimetableEntry(
+      id: 'sl-asr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      subjectName: 'Asr Hadith',
+      dayOfWeek: 'Daily',
+      startTime: '03:00 PM',
+      endTime: '05:30 PM',
+      room: 'Hall B',
+    );
+    final testDay = DateTime(2026, 12, 14, 15, 5);
+    final fajrPendingLeave = ClassAttendanceRecord(
+      id: 'ca-sl-1',
+      timetableEntryId: 'sl-fajr',
+      teacherId: 'teacher-sl-1',
+      teacherName: 'UstadhBilal',
+      teacherIssuedId: 'T-202',
+      campusId: 'c-1',
+      subjectName: 'Fajr Tajweed',
+      room: 'Hall A',
+      date: testDay,
+      scheduledStart: '04:00 AM',
+      scheduledEnd: '08:00 AM',
+      status: ClassAttendanceStatus.absent,
+      leaveStatus: 'pending',
+      leaveReason: 'Medical checkup',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: staff,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+          clockNowOverride: testDay,
+          initialTimetableOverride: const [fajrSlot, asrSlot],
+          initialClassAttendanceOverride: [fajrPendingLeave],
+          initialClassHistoryOverride: [fajrPendingLeave],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.textContaining('Fajr Tajweed'), findsWidgets);
+    expect(find.textContaining('Asr Hadith'), findsWidgets);
+    expect(find.text('Need leave for a specific shift?'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Need leave for a specific shift?'));
+    await tester.tap(find.text('Need leave for a specific shift?'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Request shift leave'), findsOneWidget);
+    expect(find.text('Select shift'), findsOneWidget);
+    expect(find.text('Send shift leave request'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('Asr Hadith')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('Fajr Tajweed')),
+      findsNothing,
+    );
   });
 }

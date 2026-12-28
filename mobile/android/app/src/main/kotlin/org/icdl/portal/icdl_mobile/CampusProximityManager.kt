@@ -813,6 +813,7 @@ object CampusProximityManager {
                         }
                         put("checkedIn", slot.optBoolean("checkedIn", false))
                         put("checkedOut", slot.optBoolean("checkedOut", false))
+                        put("onLeave", slot.optBoolean("onLeave", false))
                     }
                     normalized.put(obj)
                 }
@@ -820,7 +821,16 @@ object CampusProximityManager {
                 val prevJson = prefs.getString(KEY_CLASS_REMINDERS_JSON, null)
                 val today = todayDateKey()
                 val prevLeave = prefs.getString(KEY_ON_LEAVE_DATE, null) == today
-                if (nextJson != prevJson || onLeave != prevLeave) {
+                var leaveChanged = false
+                for (i in 0 until normalized.length()) {
+                    val item = normalized.optJSONObject(i) ?: continue
+                    val eid = item.optString("id", "").trim()
+                    if (eid.isNotEmpty() && item.optBoolean("onLeave", false) != wasClassOnLeaveToday(context, eid)) {
+                        leaveChanged = true
+                        break
+                    }
+                }
+                if (nextJson != prevJson || onLeave != prevLeave || leaveChanged) {
                     scheduleClassReminders(
                         context = context,
                         enabled = normalized.length() > 0,
@@ -870,6 +880,7 @@ object CampusProximityManager {
 
             // Pre-shift (-15m..start) Check-In alert (Check-in only mode: no Check-Out reminders)
             if (isCurrentlyInsideWindow(weekdays, hour, minute, earlyMinutes = LEAD_MINUTES, lateMinutes = 1, nowMillis = nowMillis) &&
+                !wasClassOnLeaveToday(context, entryId) &&
                 !wasClassCheckedInToday(context, entryId) &&
                 !wasClassCheckedOutToday(context, entryId) &&
                 !wasClassRemindedToday(context, teacherId, entryId, "checkin")
@@ -939,6 +950,9 @@ object CampusProximityManager {
                 }
                 if (obj.has("checkedOut")) {
                     markClassCheckedOutToday(context, cleanTeacherId, eid, obj.optBoolean("checkedOut", false))
+                }
+                if (obj.has("onLeave")) {
+                    markClassOnLeaveToday(context, eid, obj.optBoolean("onLeave", false))
                 }
             }
         } catch (_: Throwable) {
@@ -1022,6 +1036,26 @@ object CampusProximityManager {
             }
         }
         return false
+    }
+
+    fun markClassOnLeaveToday(context: Context, entryId: String, value: Boolean = true) {
+        val today = todayDateKey()
+        val cleanEntry = entryId.trim()
+        if (cleanEntry.isEmpty()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (value) {
+            prefs.edit().putString("class_on_leave_$cleanEntry", today).apply()
+        } else if (prefs.getString("class_on_leave_$cleanEntry", null) == today) {
+            prefs.edit().remove("class_on_leave_$cleanEntry").apply()
+        }
+    }
+
+    fun wasClassOnLeaveToday(context: Context, entryId: String): Boolean {
+        val today = todayDateKey()
+        val cleanEntry = entryId.trim()
+        if (cleanEntry.isEmpty()) return false
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString("class_on_leave_$cleanEntry", null) == today
     }
 
     fun markClassCheckedInToday(context: Context, teacherId: String?, entryId: String, value: Boolean = true) {
@@ -1285,7 +1319,7 @@ object CampusProximityManager {
             else -> "checkin"
         }
         if (cleanType == "checkin") {
-            if (wasClassCheckedInToday(context, entryId) || wasClassCheckedOutToday(context, entryId)) return
+            if (wasClassOnLeaveToday(context, entryId) || wasClassCheckedInToday(context, entryId) || wasClassCheckedOutToday(context, entryId)) return
             if (wasClassRemindedToday(context, teacherId, entryId, "checkin")) return
             markClassRemindedToday(context, teacherId, entryId, "checkin")
 

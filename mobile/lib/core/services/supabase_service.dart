@@ -1007,6 +1007,65 @@ class SupabaseService {
     }
   }
 
+  /// Submits a leave request for ONE individual scheduled shift ([timetableEntryId])
+  /// on [date] (defaults to today). Other shifts on the same day stay open.
+  Future<Map<String, dynamic>> submitShiftLeave({
+    required String timetableEntryId,
+    required String reason,
+    DateTime? date,
+  }) async {
+    final teacher = _currentUser;
+    if (teacher == null) throw Exception('No active user session');
+    if (_client == null) throw Exception('No server connection');
+
+    final cleanReason = reason.trim();
+    if (cleanReason.isEmpty) {
+      throw Exception('Please provide a reason for your leave.');
+    }
+
+    final targetDateStr = date != null ? _dateString(date) : _todayString();
+    final res = await _client!.rpc(
+      'submit_shift_leave',
+      params: {
+        'p_timetable_entry_id': timetableEntryId,
+        'p_reason': cleanReason,
+        'p_date': targetDateStr,
+      },
+    );
+    if (res is Map<String, dynamic>) {
+      if (res['success'] == false) {
+        throw Exception(res['message'] ?? 'Could not submit shift leave request.');
+      }
+      return res;
+    }
+    return <String, dynamic>{'success': true, 'timetable_entry_id': timetableEntryId};
+  }
+
+  /// Approves or declines a single shift leave request ([record]) as Super Admin.
+  Future<void> reviewShiftLeave({
+    required ClassAttendanceRecord record,
+    required bool approve,
+    String? reviewNote,
+  }) async {
+    final admin = _currentUser;
+    if (admin == null || admin.role != UserRole.superAdmin) {
+      throw Exception('Only Super Admin can review shift leave requests.');
+    }
+    if (_client == null) throw Exception('No server connection');
+
+    final res = await _client!.rpc(
+      'review_shift_leave',
+      params: {
+        'p_class_attendance_id': record.id,
+        'p_approve': approve,
+        'p_review_note': reviewNote?.trim().isNotEmpty == true ? reviewNote!.trim() : null,
+      },
+    );
+    if (res is Map && res['success'] == false) {
+      throw Exception(res['message'] ?? 'Unable to review shift leave request.');
+    }
+  }
+
   Future<void> submitTeacherLeave({
     required String reason,
     DateTime? date,
@@ -1180,6 +1239,14 @@ class SupabaseService {
     };
     final int shiftsTotal = allShiftKeys.length;
     final int shiftsMarked = markedKeys.length;
+    final approvedLeaveRecords =
+        dayClassRecords.where((c) => c.isLeaveApproved).toList();
+    final approvedLeaveKeys = approvedLeaveRecords
+        .map((c) => c.timetableEntryId.isNotEmpty ? c.timetableEntryId : c.id)
+        .toSet();
+    final bool allShiftsApprovedLeave = shiftsTotal > 0 &&
+        shiftsMarked == 0 &&
+        approvedLeaveKeys.length >= shiftsTotal;
 
     if (existing != null) {
       if (existing.isLockedByAdmin || existing.status == AttendanceStatus.leave) {
@@ -1211,6 +1278,18 @@ class SupabaseService {
           shiftsTotal: shiftsTotal > 0 ? shiftsTotal : shiftsMarked,
         );
       }
+      if (allShiftsApprovedLeave) {
+        return existing.copyWith(
+          teacherName: teacherName,
+          teacherIssuedId: teacherIssuedId,
+          assignedClasses: assignedClasses,
+          status: AttendanceStatus.leave,
+          leaveStatus: LeaveRequestStatus.approved,
+          leaveReason: existing.leaveReason ?? approvedLeaveRecords.first.leaveReason,
+          shiftsMarked: 0,
+          shiftsTotal: shiftsTotal,
+        );
+      }
       return existing.copyWith(
         teacherName: teacherName,
         teacherIssuedId: teacherIssuedId,
@@ -1228,6 +1307,9 @@ class SupabaseService {
       });
       final earliest = markedRecords.first;
       final dKey = _dateString(date);
+      final leaveSuffix = approvedLeaveKeys.isNotEmpty
+          ? ' · ${approvedLeaveKeys.length} on leave'
+          : '';
       return TeacherAttendanceRecord(
         id: 'shift-daily-$teacherId-$dKey',
         teacherId: teacherId,
@@ -1238,10 +1320,29 @@ class SupabaseService {
         checkInTime: earliest.checkInTime,
         distanceMeters: earliest.checkInDistanceMeters,
         verifiedByGeofence: true,
-        remarks: '$shiftsMarked/${math.max(shiftsTotal, shiftsMarked)} shifts marked',
+        remarks: '$shiftsMarked/${math.max(shiftsTotal, shiftsMarked)} shifts marked$leaveSuffix',
         assignedClasses: assignedClasses,
         shiftsMarked: shiftsMarked,
         shiftsTotal: math.max(shiftsTotal, shiftsMarked),
+      );
+    }
+
+    if (allShiftsApprovedLeave) {
+      final dKey = _dateString(date);
+      return TeacherAttendanceRecord(
+        id: 'shift-leave-$teacherId-$dKey',
+        teacherId: teacherId,
+        teacherName: teacherName,
+        teacherIssuedId: teacherIssuedId,
+        date: date,
+        status: AttendanceStatus.leave,
+        leaveStatus: LeaveRequestStatus.approved,
+        leaveReason: approvedLeaveRecords.first.leaveReason,
+        verifiedByGeofence: false,
+        remarks: 'All shifts on approved leave',
+        assignedClasses: assignedClasses,
+        shiftsMarked: 0,
+        shiftsTotal: shiftsTotal,
       );
     }
 
@@ -1295,7 +1396,8 @@ class SupabaseService {
           data != null ? TeacherAttendanceRecord.fromJson(data) : null;
       final cur = _currentUser?.id == teacherId ? _currentUser : null;
 
-      if (baseRec == null && classRecords.every((c) => !c.isPresent && !c.isCheckedIn)) {
+      if (baseRec == null &&
+          classRecords.every((c) => !c.isPresent && !c.isCheckedIn && !c.hasActiveLeave)) {
         return null;
       }
 

@@ -159,6 +159,7 @@ class NotificationService {
   Timer? _classReminderTimer;
   List<TimetableEntry> _activeClassSchedule = const [];
   bool Function()? _isOnLeaveTodayProvider;
+  Set<String> Function()? _onLeaveEntryIdsProvider;
   Set<String> Function()? _checkedInEntryIdsProvider;
   Set<String> Function()? _checkedOutEntryIdsProvider;
   final Set<String> _classRemindedTodayKeys = <String>{};
@@ -1010,6 +1011,7 @@ class NotificationService {
     required String teacherId,
     required List<TimetableEntry> timetable,
     bool onLeaveToday = false,
+    Set<String> leaveEntryIds = const <String>{},
     Set<String> checkedInEntryIds = const <String>{},
     Set<String> checkedOutEntryIds = const <String>{},
   }) async {
@@ -1036,6 +1038,7 @@ class NotificationService {
             if (endHm != null) 'endMinute': endHm.minute,
             'checkedIn': checkedInEntryIds.contains(entry.id),
             'checkedOut': checkedOutEntryIds.contains(entry.id),
+            'onLeave': leaveEntryIds.contains(entry.id),
           });
           await syncClassCheckState(
             teacherId: teacherId,
@@ -1059,6 +1062,7 @@ class NotificationService {
       teacherId: teacherId,
       timetable: timetable,
       onLeaveToday: onLeaveToday,
+      leaveEntryIds: leaveEntryIds,
       checkedInEntryIds: checkedInEntryIds,
       checkedOutEntryIds: checkedOutEntryIds,
     );
@@ -1068,6 +1072,7 @@ class NotificationService {
     required String teacherId,
     List<TimetableEntry>? timetable,
     bool? onLeaveToday,
+    Set<String>? leaveEntryIds,
     Set<String>? checkedInEntryIds,
     Set<String>? checkedOutEntryIds,
     DateTime? nowOverride,
@@ -1080,6 +1085,7 @@ class NotificationService {
     final schedule = timetable ?? _activeClassSchedule;
     if (schedule.isEmpty) return;
 
+    final leaveIds = leaveEntryIds ?? (_onLeaveEntryIdsProvider?.call() ?? const <String>{});
     final checkedInIds = checkedInEntryIds ?? (_checkedInEntryIdsProvider?.call() ?? const <String>{});
     final checkedOutIds = checkedOutEntryIds ?? (_checkedOutEntryIdsProvider?.call() ?? const <String>{});
 
@@ -1092,7 +1098,9 @@ class NotificationService {
       // Pre-shift (-15m) Check-In reminders (Check-In Only mode)
       final dueEntries = findDueClassReminders(timetable: schedule, now: now);
       for (final entry in dueEntries) {
-        if (checkedInIds.contains(entry.id) || checkedOutIds.contains(entry.id)) {
+        if (leaveIds.contains(entry.id) ||
+            checkedInIds.contains(entry.id) ||
+            checkedOutIds.contains(entry.id)) {
           continue;
         }
         final memKey = '${cleanId}_${entry.id}_$todayKey';
@@ -1153,6 +1161,7 @@ class NotificationService {
     required List<TimetableEntry> initialTimetable,
     required List<String> initialSubjects,
     bool Function()? isOnLeaveToday,
+    Set<String> Function()? onLeaveEntryIds,
     Set<String> Function()? checkedInEntryIds,
     Set<String> Function()? checkedOutEntryIds,
     required void Function(List<TimetableEntry> timetable, List<String>? subjects)
@@ -1162,6 +1171,7 @@ class NotificationService {
     await stopTeacherAssignmentMonitor();
 
     _isOnLeaveTodayProvider = isOnLeaveToday;
+    _onLeaveEntryIdsProvider = onLeaveEntryIds;
     _checkedInEntryIdsProvider = checkedInEntryIds;
     _checkedOutEntryIdsProvider = checkedOutEntryIds;
 
@@ -1174,6 +1184,7 @@ class NotificationService {
       teacherId: teacherId,
       timetable: initialTimetable,
       onLeaveToday: isOnLeaveToday?.call() ?? false,
+      leaveEntryIds: onLeaveEntryIds?.call() ?? const <String>{},
       checkedInEntryIds: checkedInEntryIds?.call() ?? const <String>{},
       checkedOutEntryIds: checkedOutEntryIds?.call() ?? const <String>{},
     );
@@ -1204,6 +1215,7 @@ class NotificationService {
           teacherId: teacherId,
           timetable: nextTimetable,
           onLeaveToday: _isOnLeaveTodayProvider?.call() ?? false,
+          leaveEntryIds: _onLeaveEntryIdsProvider?.call() ?? const <String>{},
           checkedInEntryIds: _checkedInEntryIdsProvider?.call() ?? const <String>{},
           checkedOutEntryIds: _checkedOutEntryIdsProvider?.call() ?? const <String>{},
         );
@@ -1824,6 +1836,7 @@ class NotificationService {
     _activeRole = null;
     _activeUserId = null;
     _isOnLeaveTodayProvider = null;
+    _onLeaveEntryIdsProvider = null;
     _checkedInEntryIdsProvider = null;
     _checkedOutEntryIdsProvider = null;
     _activeClassSchedule = const [];

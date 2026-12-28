@@ -1285,6 +1285,35 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
+  Future<void> _handleReviewShiftLeave(ClassAttendanceRecord record, bool approve) async {
+    final shiftMeta = '${record.subjectName} (${record.scheduledStart}–${record.scheduledEnd})';
+    final ok = await _confirmAction(
+      title: approve ? 'Approve Shift Leave?' : 'Decline Shift Leave?',
+      message: approve
+          ? 'Approve leave for ${record.teacherName} on $shiftMeta (${_formatDate(record.date)})?\nReason: ${record.leaveReason ?? "Leave"}'
+          : 'Decline leave request for ${record.teacherName} on $shiftMeta (${_formatDate(record.date)})? Other shifts remain unaffected.',
+      confirmLabel: approve ? 'Approve' : 'Decline',
+      confirmColor: approve ? EditorialTokens.primary(widget.isDarkMode) : AppColors.absent,
+    );
+    if (!ok) return;
+
+    try {
+      await _service.reviewShiftLeave(record: record, approve: approve);
+      _showSnack(
+        approve
+            ? 'Shift leave approved for ${record.teacherName} · ${record.subjectName}'
+            : 'Shift leave declined for ${record.teacherName} · ${record.subjectName}',
+      );
+      _loadDailyAttendance(_selectedDate);
+      _loadAuditLogs();
+      if (_selectedRecordTeacher?.id == record.teacherId) {
+        _loadPersonalRecord(_selectedRecordTeacher!);
+      }
+    } catch (e) {
+      _showSnack('Error reviewing shift leave: $e', isError: true);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // ATTENDANCE OVERRIDE SHEET (LOCKS RECORD SO TEACHER CANNOT CHANGE IT)
   // ---------------------------------------------------------------------------
@@ -3376,7 +3405,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final dangerColor = EditorialTokens.danger(isDark);
 
     final presentCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.present).length;
-    final pendingLeaves = _dailyAttendance.where((r) => r.isLeavePending).toList();
+    final pendingDailyLeaves = _dailyAttendance.where((r) => r.isLeavePending).toList();
+    final pendingShiftLeaves = _dailyClassAttendance.where((c) => c.isLeavePending).toList();
+    final totalPendingLeaves = pendingShiftLeaves.length + pendingDailyLeaves.length;
     final approvedLeaveCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.leave).length;
     final absentCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.absent).length;
     final double presentFractionSum = _dailyAttendance.fold(0.0, (s, r) => s + r.presentFraction);
@@ -3387,13 +3418,22 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       if (_classShiftFilter == 'Flagged') return c.isFlaggedShift;
       if (_classShiftFilter == 'Present') return c.isPresent;
       if (_classShiftFilter == 'CheckedIn') return c.isCheckedIn && !c.isFlaggedShift;
+      if (_classShiftFilter == 'Leave') return c.hasActiveLeave;
       return true;
     }).toList();
 
+    final pendingTeacherIds = <String>{
+      ...pendingDailyLeaves.map((r) => r.teacherId),
+      ...pendingShiftLeaves.map((c) => c.teacherId),
+    };
+
     final filteredAttendance = _dailyAttendance.where((r) {
       if (_attendanceFilter == 'Present') return r.status == AttendanceStatus.present;
-      if (_attendanceFilter == 'Pending') return r.isLeavePending;
-      if (_attendanceFilter == 'Leave') return r.status == AttendanceStatus.leave;
+      if (_attendanceFilter == 'Pending') return pendingTeacherIds.contains(r.teacherId);
+      if (_attendanceFilter == 'Leave') {
+        return r.status == AttendanceStatus.leave ||
+            _dailyClassAttendance.any((c) => c.teacherId == r.teacherId && c.isLeaveApproved);
+      }
       if (_attendanceFilter == 'Absent') return r.status == AttendanceStatus.absent;
       return true;
     }).toList();
@@ -3418,9 +3458,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         final recordsColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (pendingLeaves.isNotEmpty) ...[
+            if (totalPendingLeaves > 0) ...[
               EditorialSectionHeading(
-                title: 'Pending Leave Requests (${pendingLeaves.length})',
+                title: 'Pending Leave Requests ($totalPendingLeaves)',
                 isDark: isDark,
               ),
               const SizedBox(height: 10),
@@ -3430,26 +3470,58 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
                   border: Border.all(color: cardBorder),
                 ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: pendingLeaves.length,
-                  separatorBuilder: (_, _) => Divider(height: 1, color: cardBorder),
-                  itemBuilder: (_, idx) {
-                    final lr = pendingLeaves[idx];
-                    return Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: EditorialLeaveRequestRow(
-                        teacherName: lr.teacherName,
-                        teacherId: lr.teacherIssuedId,
-                        reason: lr.leaveReason ?? 'Leave request',
-                        onApprove: () => _handleReviewLeave(lr, true),
-                        onDecline: () => _handleReviewLeave(lr, false),
-                        onViewRecord: () => _openPersonalRecordById(lr.teacherId, fallbackName: lr.teacherName),
-                        isDark: isDark,
+                child: Column(
+                  children: [
+                    for (int idx = 0; idx < pendingShiftLeaves.length; idx++) ...[
+                      if (idx > 0) Divider(height: 1, color: cardBorder),
+                      Builder(
+                        builder: (_) {
+                          final lr = pendingShiftLeaves[idx];
+                          final matched = _teachers.where((t) => t.id == lr.teacherId).firstOrNull;
+                          final tName = lr.teacherName.isNotEmpty
+                              ? lr.teacherName
+                              : (matched?.fullName ?? 'Staff');
+                          final tId = lr.teacherIssuedId.isNotEmpty
+                              ? lr.teacherIssuedId
+                              : (matched?.issuedId ?? '');
+                          return Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: EditorialLeaveRequestRow(
+                              teacherName: tName,
+                              teacherId: tId,
+                              shiftLabel: '${lr.subjectName} · ${lr.scheduledStart}–${lr.scheduledEnd}',
+                              reason: lr.leaveReason ?? 'Shift leave request',
+                              onApprove: () => _handleReviewShiftLeave(lr, true),
+                              onDecline: () => _handleReviewShiftLeave(lr, false),
+                              onViewRecord: () => _openPersonalRecordById(lr.teacherId, fallbackName: tName),
+                              isDark: isDark,
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ],
+                    for (int idx = 0; idx < pendingDailyLeaves.length; idx++) ...[
+                      if (pendingShiftLeaves.isNotEmpty || idx > 0) Divider(height: 1, color: cardBorder),
+                      Builder(
+                        builder: (_) {
+                          final lr = pendingDailyLeaves[idx];
+                          return Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: EditorialLeaveRequestRow(
+                              teacherName: lr.teacherName,
+                              teacherId: lr.teacherIssuedId,
+                              shiftLabel: 'Full Day',
+                              reason: lr.leaveReason ?? 'Leave request',
+                              onApprove: () => _handleReviewLeave(lr, true),
+                              onDecline: () => _handleReviewLeave(lr, false),
+                              onViewRecord: () => _openPersonalRecordById(lr.teacherId, fallbackName: lr.teacherName),
+                              isDark: isDark,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 24),
@@ -3495,14 +3567,20 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     final cr = filteredClassShifts[idx];
                     final matchedStaff = _teachers.where((t) => t.id == cr.teacherId).firstOrNull;
                     final bool markedOk = cr.isPresent || (cr.isCheckedIn && !cr.isFlaggedShift);
-                    final crColor = markedOk
-                        ? EditorialTokens.present(isDark)
-                        : cr.status.color(isDark);
+                    final crColor = cr.hasActiveLeave
+                        ? warningColor
+                        : (markedOk ? EditorialTokens.present(isDark) : cr.status.color(isDark));
                     final inStr = cr.checkInTime != null ? _formatTime(cr.checkInTime!) : '--';
                     final outStr = cr.checkOutTime != null ? _formatTime(cr.checkOutTime!) : null;
                     final badgeText = cr.isFlaggedShift
                         ? 'Flagged'
-                        : (markedOk ? 'Present' : cr.status.label);
+                        : (cr.isLeavePending
+                            ? 'Leave Pending'
+                            : (cr.isLeaveApproved
+                                ? 'On Leave'
+                                : (cr.isLeaveDeclined && !markedOk
+                                    ? 'Declined'
+                                    : (markedOk ? 'Present' : cr.status.label))));
                     final name = cr.teacherName.isNotEmpty
                         ? cr.teacherName
                         : (matchedStaff?.fullName ?? 'Staff');
@@ -3534,9 +3612,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  outStr != null
-                                      ? '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr · Out $outStr'
-                                      : '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr',
+                                  cr.hasActiveLeave || cr.isLeaveDeclined
+                                      ? '${cr.scheduledStart}–${cr.scheduledEnd} · ${cr.leaveReason ?? badgeText}'
+                                      : (outStr != null
+                                          ? '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr · Out $outStr'
+                                          : '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr'),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     color: textSub,
@@ -3555,7 +3635,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           ),
                           const SizedBox(width: 8),
                           ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 128),
+                            constraints: const BoxConstraints(maxWidth: 140),
                             child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
@@ -3566,6 +3646,20 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 dotColor: crColor,
                                 locked: cr.isLockedByAdmin,
                               ),
+                              if (cr.isLeavePending) ...[
+                                EditorialTextAction(
+                                  label: 'Approve',
+                                  onPressed: () => _handleReviewShiftLeave(cr, true),
+                                  color: brandColor,
+                                  isDark: isDark,
+                                ),
+                                EditorialTextAction(
+                                  label: 'Decline',
+                                  onPressed: () => _handleReviewShiftLeave(cr, false),
+                                  color: dangerColor,
+                                  isDark: isDark,
+                                ),
+                              ],
                               EditorialTextAction(
                                 label: 'Edit',
                                 onPressed: () => _openClassOverrideDialog(cr),
@@ -3595,8 +3689,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               options: [
                 EditorialFilterOption('All', 'All (${_dailyAttendance.length})'),
                 EditorialFilterOption('Present', 'Present ($presentCount)'),
-                if (pendingLeaves.isNotEmpty)
-                  EditorialFilterOption('Pending', 'Pending (${pendingLeaves.length})'),
+                if (totalPendingLeaves > 0)
+                  EditorialFilterOption('Pending', 'Pending ($totalPendingLeaves)'),
                 EditorialFilterOption('Leave', 'Leave ($approvedLeaveCount)'),
                 EditorialFilterOption('Absent', 'Absent ($absentCount)'),
               ],
@@ -5060,19 +5154,28 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                           final outStr = cls.checkOutTime != null
                                               ? _formatTime(cls.checkOutTime!)
                                               : (cls.isFlaggedShift ? 'Missing' : '--');
-                                          final clsColor = cls.status.color(isDark);
+                                          final clsColor = cls.hasActiveLeave
+                                              ? warningColor
+                                              : cls.status.color(isDark);
                                           final clsLabel = cls.isFlaggedShift
                                               ? 'Flagged'
-                                              : (cls.arrivalStatus == ClassArrivalStatus.late && cls.isPresent
-                                                  ? 'Present · Late'
-                                                  : cls.status.label);
+                                              : (cls.isLeavePending
+                                                  ? 'Leave Pending'
+                                                  : (cls.isLeaveApproved
+                                                      ? 'On Leave'
+                                                      : (cls.arrivalStatus == ClassArrivalStatus.late && cls.isPresent
+                                                          ? 'Present · Late'
+                                                          : cls.status.label)));
+                                          final clsLine = cls.hasActiveLeave
+                                              ? '${cls.subjectName} · ${cls.leaveReason ?? clsLabel}'
+                                              : '${cls.subjectName} · In $inStr · Out $outStr';
                                           return Padding(
                                             padding: const EdgeInsets.only(top: 4),
                                             child: Row(
                                               children: [
                                                 Expanded(
                                                   child: Text(
-                                                    '${cls.subjectName} · In $inStr · Out $outStr',
+                                                    clsLine,
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: TextStyle(
@@ -5091,6 +5194,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                                     color: clsColor,
                                                   ),
                                                 ),
+                                                if (cls.isLeavePending) ...[
+                                                  const SizedBox(width: 8),
+                                                  EditorialTextAction(
+                                                    label: 'Approve',
+                                                    onPressed: () => _handleReviewShiftLeave(cls, true),
+                                                    color: brandColor,
+                                                    isDark: isDark,
+                                                  ),
+                                                ],
                                               ],
                                             ),
                                           );

@@ -212,6 +212,16 @@ class ClassAttendanceRecord {
   bool get isPresent => status == ClassAttendanceStatus.present;
   bool get isCheckedIn => status == ClassAttendanceStatus.checkedIn;
   bool get isLeave => status == ClassAttendanceStatus.leave;
+  bool get isLeavePending =>
+      leaveStatus.trim().toLowerCase() == 'pending' &&
+      !isPresent &&
+      !isCheckedIn &&
+      !isLeave;
+  bool get isLeaveApproved =>
+      isLeave || leaveStatus.trim().toLowerCase() == 'approved';
+  bool get isLeaveDeclined =>
+      leaveStatus.trim().toLowerCase() == 'declined';
+  bool get hasActiveLeave => isLeavePending || isLeaveApproved;
   bool get isIncomplete => status == ClassAttendanceStatus.incomplete;
   bool get isFlaggedShift => isFlagged || status == ClassAttendanceStatus.incomplete;
   bool get isLockedByAdmin =>
@@ -271,6 +281,8 @@ class ClassAttendanceRecord {
     bool? isFlagged,
     DateTime? flaggedAt,
     String? flaggedReason,
+    String? leaveStatus,
+    String? leaveReason,
   }) {
     return ClassAttendanceRecord(
       id: id,
@@ -294,8 +306,8 @@ class ClassAttendanceRecord {
       checkOutDistanceMeters: checkOutDistanceMeters,
       checkInAccuracyMeters: checkInAccuracyMeters,
       checkOutAccuracyMeters: checkOutAccuracyMeters,
-      leaveStatus: leaveStatus,
-      leaveReason: leaveReason,
+      leaveStatus: leaveStatus ?? this.leaveStatus,
+      leaveReason: leaveReason ?? this.leaveReason,
       verificationMethod: verificationMethod,
       isFlagged: isFlagged ?? this.isFlagged,
       flaggedAt: flaggedAt ?? this.flaggedAt,
