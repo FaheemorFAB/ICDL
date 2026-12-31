@@ -1,5 +1,14 @@
 // timetable_entry.dart — Domain model for institutional class schedules & teacher timetables.
 
+/// Canonical 5 classroom halls across ICDL.
+const List<String> kDefaultClassRooms = [
+  'Library Hall',
+  'Room 1',
+  'Room 2',
+  'Room 3',
+  'Room 4',
+];
+
 class TimetableEntry {
   final String id;
   final String teacherId;
@@ -23,7 +32,7 @@ class TimetableEntry {
     this.dayOfWeek = 'Monday - Thursday',
     this.startTime = '09:00 AM',
     this.endTime = '10:30 AM',
-    this.room = 'Main Darsgah',
+    this.room = 'Library Hall',
     this.createdAt,
   });
 
@@ -68,7 +77,7 @@ class TimetableEntry {
       dayOfWeek: (json['day_of_week'] as String?) ?? 'Monday - Thursday',
       startTime: (json['start_time'] as String?) ?? '09:00 AM',
       endTime: (json['end_time'] as String?) ?? '10:30 AM',
-      room: (json['room'] as String?) ?? 'Main Darsgah',
+      room: (json['room'] as String?) ?? 'Library Hall',
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
           : null,

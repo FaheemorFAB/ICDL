@@ -2464,4 +2464,187 @@ void main() {
       findsNothing,
     );
   });
+
+  test('Global StandardShiftSpec supports dynamic customization and 5 canonical classrooms', () {
+    expect(kDefaultClassRooms, equals(['Library Hall', 'Room 1', 'Room 2', 'Room 3', 'Room 4']));
+    expect(TimetableEntry(id: 'e1', teacherId: 't1', teacherName: 'T1', subjectName: 'Fiqh').room, 'Library Hall');
+
+    StandardShiftSpec.setGlobalPresets(const [
+      StandardShiftSpec(
+        name: 'Fajr Dawn',
+        startTime: '04:30 AM',
+        endTime: '07:45 AM',
+        startMinutes: 270,
+        endMinutes: 465,
+      ),
+      StandardShiftSpec(
+        name: 'Zuhr',
+        startTime: '01:00 PM',
+        endTime: '02:30 PM',
+        startMinutes: 780,
+        endMinutes: 870,
+      ),
+    ]);
+    expect(StandardShiftSpec.matchName('04:30 AM', '07:45 AM'), 'Fajr Dawn');
+    expect(StandardShiftSpec.matchName('01:00 PM', '02:30 PM'), 'Zuhr');
+    StandardShiftSpec.resetGlobalPresets();
+    expect(StandardShiftSpec.presets.map((p) => p.name), equals(['Fajr', 'Asr', 'Maghrib']));
+  });
+
+  testWidgets('Admin Shifts tab exposes Global Shift Times customizer and all 5 rooms (Library Hall, Room 1-4)',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const admin = UserProfile(
+      id: 'admin-shifts-1',
+      issuedId: 'ADM-01',
+      email: 'admin@icdl.org',
+      fullName: 'Super Admin',
+      role: UserRole.superAdmin,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminHomeScreen(
+          admin: admin,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Switch to Shifts tab via Drawer/menu
+    await tester.tap(find.byTooltip('Open Menu'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Shifts').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Global Shift Windows'), findsOneWidget);
+    expect(find.text('Edit Global Times'), findsOneWidget);
+    expect(find.text('Fajr · 04:00 AM – 08:00 AM'), findsOneWidget);
+    expect(find.text('Asr · 03:00 PM – 05:30 PM'), findsOneWidget);
+    expect(find.text('Maghrib · 05:30 PM – 08:00 PM'), findsOneWidget);
+
+    // Open Customize Global Shifts modal and test adding a new shift name
+    await tester.tap(find.text('Edit Global Times'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Customize Global Shifts'), findsOneWidget);
+    expect(find.text('Save & Apply Globally'), findsOneWidget);
+    expect(find.text('Add Shift'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Add Shift'));
+    await tester.tap(find.text('Add Shift'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Shift 4 · 1h 30m'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Close customizer and open Assign Shift sheet to verify all 5 rooms are visible
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.text('Assign Shift'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final room in kDefaultClassRooms) {
+      expect(find.text(room), findsWidgets);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Leave sheet and EditorialLeaveRequestRow stay responsive at compact 320x640 mobile width',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: EditorialLeaveRequestRow(
+              teacherName: 'Ustadh Muhammad Tariq Al-Mansoor',
+              teacherId: 'T-1042',
+              shiftLabel: 'Arabic Language & Grammar · 05:30 PM–08:00 PM',
+              reason: 'Attending family medical appointment outside campus',
+              onApprove: () {},
+              onDecline: () {},
+              onViewRecord: () {},
+              isDark: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Decline'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    const teacher = UserProfile(
+      id: 'teacher-resp-1',
+      issuedId: 'T-303',
+      email: 'resp@icdl.edu',
+      fullName: 'Ustadh Umar',
+      role: UserRole.teacher,
+    );
+    const slot1 = TimetableEntry(
+      id: 'resp-fajr',
+      teacherId: 'teacher-resp-1',
+      teacherName: 'Ustadh Umar',
+      subjectName: 'Fajr Quran & Tajweed',
+      dayOfWeek: 'Daily',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Library Hall',
+    );
+    const slot2 = TimetableEntry(
+      id: 'resp-asr',
+      teacherId: 'teacher-resp-1',
+      teacherName: 'Ustadh Umar',
+      subjectName: 'Asr Hadith Circle',
+      dayOfWeek: 'Daily',
+      startTime: '03:00 PM',
+      endTime: '05:30 PM',
+      room: 'Room 1',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+          clockNowOverride: DateTime(2026, 12, 14, 15, 5),
+          initialTimetableOverride: const [slot1, slot2],
+          initialClassAttendanceOverride: const [],
+          initialClassHistoryOverride: const [],
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.ensureVisible(find.text('Need leave for a specific shift?'));
+    await tester.tap(find.text('Need leave for a specific shift?'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Request shift leave'), findsOneWidget);
+    expect(find.text('Not feeling well'), findsOneWidget);
+    expect(find.text('Family matter'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

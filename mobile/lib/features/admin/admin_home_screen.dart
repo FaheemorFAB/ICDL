@@ -56,6 +56,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   String _teacherRoleFilter = 'All';
 
   List<TimetableEntry> _timetable = [];
+  List<StandardShiftSpec> _shiftTemplates = StandardShiftSpec.presets;
   bool _isLoadingTimetable = false;
   String _timetableFilterDay = 'All';
 
@@ -165,12 +166,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   Future<void> _loadAllData() async {
+    _loadShiftTemplates();
     _loadSubjects();
     _loadTeachers();
     _loadTimetable();
     _loadDailyAttendance(_selectedDate);
     _loadCampus();
     _loadAuditLogs();
+  }
+
+  Future<void> _loadShiftTemplates() async {
+    try {
+      final list = await _service.getGlobalShiftTemplates();
+      if (mounted) {
+        setState(() => _shiftTemplates = list);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _shiftTemplates = StandardShiftSpec.presets);
+      }
+    }
   }
 
   Future<void> _loadTimetable() async {
@@ -1488,21 +1503,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TIMETABLE CRUD DIALOGS
+  // TIMETABLE & GLOBAL SHIFT TEMPLATE CRUD DIALOGS
   // ---------------------------------------------------------------------------
-  static const List<_ShiftPreset> _shiftPresets = [
-    _ShiftPreset(label: 'Fajr', start: '04:00 AM', end: '08:00 AM'),
-    _ShiftPreset(label: 'Asr', start: '03:00 PM', end: '05:30 PM'),
-    _ShiftPreset(label: 'Maghrib', start: '05:30 PM', end: '08:00 PM'),
-  ];
+  List<StandardShiftSpec> get _shiftPresets =>
+      _shiftTemplates.isNotEmpty ? _shiftTemplates : StandardShiftSpec.presets;
 
-  static const List<String> _quickRoomPresets = [
-    'Main Darsgah',
-    'Room 1',
-    'Room 2',
-    'Hall A',
-    'Hall B',
-  ];
+  static const List<String> _quickRoomPresets = kDefaultClassRooms;
 
   static Set<int> _parseDaysToSet(String dayStr) {
     final parsed = NotificationService.parseWeekdays(dayStr);
@@ -2163,6 +2169,379 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
+  void _openCustomizeShiftTimesSheet() {
+    final isDark = widget.isDarkMode;
+    final sheetBg = isDark ? AppColors.darkCard : AppColors.lightCard;
+    final mutedBg = isDark ? AppColors.darkCardMuted : AppColors.lightCardMuted;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final softBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
+
+    final rows = _shiftPresets.map((p) {
+      return _ShiftEditorRow(
+        spec: p,
+        nameController: TextEditingController(text: p.name),
+        startTime: p.startTime,
+        endTime: p.endTime,
+        oldStartTime: p.startTime,
+        oldEndTime: p.endTime,
+      );
+    }).toList();
+    bool isSaving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final mq = MediaQuery.of(ctx);
+          final bottomInset = mq.viewInsets.bottom;
+          final maxHeight = (mq.size.height * 0.90).clamp(360.0, 820.0);
+          final hasInvalid = rows.any((r) =>
+              r.nameController.text.trim().isEmpty ||
+              _formatDurationBetween(r.startTime, r.endTime) == null);
+
+          return SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+                      child: Column(
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 36,
+                              height: 4,
+                              decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(2)),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Customize Global Shifts',
+                                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: textDark),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Adjust shift names or start/end times globally for all faculty & managers.',
+                                      style: TextStyle(fontSize: 12.5, color: textSub),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                                icon: Icon(Icons.close_rounded, color: textSub, size: 20),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                        child: Center(
+                          heightFactor: 1.0,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (int idx = 0; idx < rows.length; idx++) ...[
+                                  Builder(
+                                    builder: (_) {
+                                      final row = rows[idx];
+                                      final dur = _formatDurationBetween(row.startTime, row.endTime);
+                                      final badRange = dur == null;
+                                      return Container(
+                                        margin: const EdgeInsets.only(bottom: 12),
+                                        padding: const EdgeInsets.all(14),
+                                        decoration: BoxDecoration(
+                                          color: mutedBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: badRange ? AppColors.absent : border,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    'Shift ${idx + 1}${dur != null ? " · $dur" : " · Invalid range"}',
+                                                    style: TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: badRange ? AppColors.absent : brandColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (rows.length > 1)
+                                                  IconButton(
+                                                    visualDensity: VisualDensity.compact,
+                                                    tooltip: 'Remove shift',
+                                                    onPressed: isSaving
+                                                        ? null
+                                                        : () => setSheetState(() {
+                                                              final removed = rows.removeAt(idx);
+                                                              removed.nameController.dispose();
+                                                            }),
+                                                    icon: Icon(
+                                                      Icons.delete_outline_rounded,
+                                                      size: 18,
+                                                      color: EditorialTokens.danger(isDark),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 6),
+                                            TextField(
+                                              controller: row.nameController,
+                                              textCapitalization: TextCapitalization.words,
+                                              onChanged: (_) => setSheetState(() {}),
+                                              style: TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: textDark,
+                                              ),
+                                              decoration: InputDecoration(
+                                                labelText: 'Shift Name',
+                                                labelStyle: TextStyle(fontSize: 12, color: textSub),
+                                                hintText: 'e.g. Fajr, Asr, Maghrib',
+                                                hintStyle: TextStyle(fontSize: 13.5, color: textSub),
+                                                isDense: true,
+                                                filled: true,
+                                                fillColor: sheetBg,
+                                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                                                enabledBorder: OutlineInputBorder(
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  borderSide: BorderSide(color: border),
+                                                ),
+                                                focusedBorder: OutlineInputBorder(
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  borderSide: BorderSide(color: brandColor, width: 1.5),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: InkWell(
+                                                    onTap: isSaving
+                                                        ? null
+                                                        : () async {
+                                                            final picked = await _openTimeSelectionSheet(
+                                                              title: '${row.nameController.text.trim().isEmpty ? "Shift" : row.nameController.text.trim()} Start Time',
+                                                              initialTime: row.startTime,
+                                                            );
+                                                            if (picked != null && ctx.mounted) {
+                                                              setSheetState(() => row.startTime = picked);
+                                                            }
+                                                          },
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                                      decoration: BoxDecoration(
+                                                        color: sheetBg,
+                                                        borderRadius: BorderRadius.circular(6),
+                                                        border: Border.all(color: border),
+                                                      ),
+                                                      child: Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text('Start Time', style: TextStyle(fontSize: 10.5, color: textSub)),
+                                                          const SizedBox(height: 2),
+                                                          Text(
+                                                            row.startTime,
+                                                            style: TextStyle(
+                                                              fontSize: 13.5,
+                                                              fontWeight: FontWeight.w800,
+                                                              color: textDark,
+                                                              fontFeatures: const [FontFeature.tabularFigures()],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: InkWell(
+                                                    onTap: isSaving
+                                                        ? null
+                                                        : () async {
+                                                            final picked = await _openTimeSelectionSheet(
+                                                              title: '${row.nameController.text.trim().isEmpty ? "Shift" : row.nameController.text.trim()} End Time',
+                                                              initialTime: row.endTime,
+                                                            );
+                                                            if (picked != null && ctx.mounted) {
+                                                              setSheetState(() => row.endTime = picked);
+                                                            }
+                                                          },
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                                                      decoration: BoxDecoration(
+                                                        color: sheetBg,
+                                                        borderRadius: BorderRadius.circular(6),
+                                                        border: Border.all(color: badRange ? AppColors.absent : border),
+                                                      ),
+                                                      child: Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text('End Time', style: TextStyle(fontSize: 10.5, color: textSub)),
+                                                          const SizedBox(height: 2),
+                                                          Text(
+                                                            row.endTime,
+                                                            style: TextStyle(
+                                                              fontSize: 13.5,
+                                                              fontWeight: FontWeight.w800,
+                                                              color: badRange ? AppColors.absent : textDark,
+                                                              fontFeatures: const [FontFeature.tabularFigures()],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                                OutlinedButton.icon(
+                                  onPressed: isSaving
+                                      ? null
+                                      : () => setSheetState(() {
+                                            rows.add(
+                                              _ShiftEditorRow(
+                                                spec: StandardShiftSpec(
+                                                  id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+                                                  name: 'Shift ${rows.length + 1}',
+                                                  startTime: '01:00 PM',
+                                                  endTime: '02:30 PM',
+                                                  startMinutes: 780,
+                                                  endMinutes: 870,
+                                                  sortOrder: rows.length,
+                                                ),
+                                                nameController: TextEditingController(text: 'Shift ${rows.length + 1}'),
+                                                startTime: '01:00 PM',
+                                                endTime: '02:30 PM',
+                                              ),
+                                            );
+                                          }),
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  label: const Text('Add Shift', style: TextStyle(fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: brandColor,
+                                    backgroundColor: softBg.withValues(alpha: 0.45),
+                                    side: BorderSide(color: brandColor.withValues(alpha: 0.5)),
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                SizedBox(
+                                  height: 48,
+                                  child: ElevatedButton(
+                                    onPressed: isSaving || hasInvalid
+                                        ? null
+                                        : () async {
+                                            setSheetState(() => isSaving = true);
+                                            try {
+                                              final drafts = rows.map((r) {
+                                                return ShiftTemplateDraft(
+                                                  spec: r.spec.copyWith(
+                                                    name: r.nameController.text.trim(),
+                                                    startTime: r.startTime,
+                                                    endTime: r.endTime,
+                                                  ),
+                                                  oldStartTime: r.oldStartTime,
+                                                  oldEndTime: r.oldEndTime,
+                                                );
+                                              }).toList();
+                                              final propagated = await _service.saveGlobalShiftTemplates(drafts);
+                                              if (ctx.mounted) Navigator.pop(ctx);
+                                              if (mounted) {
+                                                await _loadShiftTemplates();
+                                                await _loadTimetable();
+                                                _loadDailyAttendance(_selectedDate);
+                                                _loadAuditLogs();
+                                                _showSnack(
+                                                  propagated > 0
+                                                      ? 'Global shifts saved ($propagated schedules updated)'
+                                                      : 'Global shift times saved',
+                                                );
+                                              }
+                                            } catch (e) {
+                                              if (ctx.mounted) setSheetState(() => isSaving = false);
+                                              _showSnack('Error saving shifts: $e', isError: true);
+                                            }
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: brandColor,
+                                      disabledBackgroundColor: mutedBg,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                    child: isSaving
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                          )
+                                        : const Text(
+                                            'Save & Apply Globally',
+                                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                          ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ).whenComplete(() {
+      for (final r in rows) {
+        r.nameController.dispose();
+      }
+    });
+  }
+
   void _openAddTimetableDialog({TimetableEntry? editEntry}) {
     final isDark = widget.isDarkMode;
     final sheetBg = isDark ? AppColors.darkCard : AppColors.lightCard;
@@ -2176,9 +2555,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     String selectedTeacherId = editEntry?.teacherId ?? (_teachers.isNotEmpty ? _teachers.first.id : '');
     String selectedSubjectName = editEntry?.subjectName ?? (_subjects.isNotEmpty ? _subjects.first.name : kDefaultSubjects.first);
     Set<int> selectedDays = _parseDaysToSet(editEntry?.dayOfWeek ?? 'Monday - Thursday');
-    String startTime = editEntry?.startTime ?? '04:00 AM';
-    String endTime = editEntry?.endTime ?? '08:00 AM';
-    final roomCtrl = TextEditingController(text: editEntry?.room ?? 'Main Darsgah');
+    String startTime = editEntry?.startTime ??
+        (_shiftPresets.isNotEmpty ? _shiftPresets.first.startTime : '04:00 AM');
+    String endTime = editEntry?.endTime ??
+        (_shiftPresets.isNotEmpty ? _shiftPresets.first.endTime : '08:00 AM');
+    final roomCtrl = TextEditingController(text: editEntry?.room ?? kDefaultClassRooms.first);
     bool isSaving = false;
 
     const weekdayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -2260,44 +2641,55 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ),
                         const SizedBox(height: 14),
                         // Quick Shift Presets
-                        Text('Shift Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub)),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Shift Presets', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textSub)),
+                            InkWell(
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _openCustomizeShiftTimesSheet();
+                              },
+                              child: Text(
+                                'Customize times',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: brandColor),
+                              ),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 6),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: _shiftPresets.map((preset) {
-                              final active = startTime == preset.start && endTime == preset.end;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: InkWell(
-                                  onTap: () => setSheetState(() {
-                                    startTime = preset.start;
-                                    endTime = preset.end;
-                                  }),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: _shiftPresets.map((preset) {
+                            final active = startTime == preset.startTime && endTime == preset.endTime;
+                            return InkWell(
+                              onTap: () => setSheetState(() {
+                                startTime = preset.startTime;
+                                endTime = preset.endTime;
+                              }),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: active ? softBg : mutedBg,
                                   borderRadius: BorderRadius.circular(6),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                                    decoration: BoxDecoration(
-                                      color: active ? softBg : mutedBg,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: active ? brandColor : border,
-                                        width: 1.2,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '${preset.label} · ${preset.start}',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: active ? brandColor : textDark,
-                                      ),
-                                    ),
+                                  border: Border.all(
+                                    color: active ? brandColor : border,
+                                    width: 1.2,
                                   ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
+                                child: Text(
+                                  '${preset.name} · ${preset.startTime}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: active ? brandColor : textDark,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                         const SizedBox(height: 14),
                         _buildPickerField(
@@ -2589,7 +2981,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         const SizedBox(height: 14),
                         _buildField(
                           'Hall / Room',
-                          'Main Darsgah',
+                          'Library Hall',
                           roomCtrl,
                           isDark,
                           textDark,
@@ -2599,39 +2991,35 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           textInputAction: TextInputAction.done,
                         ),
                         const SizedBox(height: 8),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: _quickRoomPresets.map((rm) {
-                              final active = roomCtrl.text.trim() == rm;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: InkWell(
-                                  onTap: () => setSheetState(() => roomCtrl.text = rm),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: _quickRoomPresets.map((rm) {
+                            final active = roomCtrl.text.trim() == rm;
+                            return InkWell(
+                              onTap: () => setSheetState(() => roomCtrl.text = rm),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: active ? softBg : Colors.transparent,
                                   borderRadius: BorderRadius.circular(6),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: active ? softBg : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: active ? brandColor : border,
-                                        width: 1.2,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      rm,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: active ? brandColor : textSub,
-                                      ),
-                                    ),
+                                  border: Border.all(
+                                    color: active ? brandColor : border,
+                                    width: 1.2,
                                   ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
+                                child: Text(
+                                  rm,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: active ? brandColor : textSub,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                         const SizedBox(height: 18),
                         SizedBox(
@@ -2662,7 +3050,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                           dayOfWeek: formattedDayStr,
                                           startTime: startTime,
                                           endTime: endTime,
-                                          room: room.isNotEmpty ? room : 'Main Darsgah',
+                                          room: room.isNotEmpty ? room : kDefaultClassRooms.first,
                                         ),
                                       );
                                       if (ctx.mounted) Navigator.pop(ctx);
@@ -3585,92 +3973,117 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ? cr.teacherName
                         : (matchedStaff?.fullName ?? 'Staff');
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children: [
-                                    Text(
-                                      '$name · ${cr.subjectName}',
-                                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textDark),
-                                    ),
-                                    EditorialRoleBadge(
-                                      roleValue: (matchedStaff?.role ?? UserRole.teacher).value,
-                                      isDark: isDark,
-                                      compact: true,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  cr.hasActiveLeave || cr.isLeaveDeclined
-                                      ? '${cr.scheduledStart}–${cr.scheduledEnd} · ${cr.leaveReason ?? badgeText}'
-                                      : (outStr != null
-                                          ? '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr · Out $outStr'
-                                          : '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr'),
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: textSub,
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                  ),
-                                ),
-                                if (cr.isFlaggedShift && (cr.flaggedReason ?? '').isNotEmpty) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    cr.flaggedReason!,
-                                    style: TextStyle(fontSize: 12, color: warningColor, fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ],
-                            ),
+                    final isCompactShiftRow = constraints.maxWidth < 560;
+                    final badgeWidget = IslamicStatusBadge(
+                      label: badgeText,
+                      textColor: crColor,
+                      backgroundColor: crColor.withValues(alpha: isDark ? 0.16 : 0.10),
+                      dotColor: crColor,
+                      locked: cr.isLockedByAdmin,
+                    );
+                    final actionControls = Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (cr.isLeavePending) ...[
+                          EditorialTextAction(
+                            label: 'Approve',
+                            onPressed: () => _handleReviewShiftLeave(cr, true),
+                            color: brandColor,
+                            isDark: isDark,
                           ),
-                          const SizedBox(width: 8),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 140),
-                            child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              IslamicStatusBadge(
-                                label: badgeText,
-                                textColor: crColor,
-                                backgroundColor: crColor.withValues(alpha: isDark ? 0.16 : 0.10),
-                                dotColor: crColor,
-                                locked: cr.isLockedByAdmin,
-                              ),
-                              if (cr.isLeavePending) ...[
-                                EditorialTextAction(
-                                  label: 'Approve',
-                                  onPressed: () => _handleReviewShiftLeave(cr, true),
-                                  color: brandColor,
-                                  isDark: isDark,
-                                ),
-                                EditorialTextAction(
-                                  label: 'Decline',
-                                  onPressed: () => _handleReviewShiftLeave(cr, false),
-                                  color: dangerColor,
-                                  isDark: isDark,
-                                ),
-                              ],
-                              EditorialTextAction(
-                                label: 'Edit',
-                                onPressed: () => _openClassOverrideDialog(cr),
-                                color: textSub,
-                                isDark: isDark,
-                              ),
-                            ],
-                            ),
+                          EditorialTextAction(
+                            label: 'Decline',
+                            onPressed: () => _handleReviewShiftLeave(cr, false),
+                            color: dangerColor,
+                            isDark: isDark,
                           ),
                         ],
-                      ),
+                        EditorialTextAction(
+                          label: 'Edit',
+                          onPressed: () => _openClassOverrideDialog(cr),
+                          color: textSub,
+                          isDark: isDark,
+                        ),
+                      ],
+                    );
+
+                    final infoCol = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Text(
+                              '$name · ${cr.subjectName}',
+                              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textDark),
+                            ),
+                            EditorialRoleBadge(
+                              roleValue: (matchedStaff?.role ?? UserRole.teacher).value,
+                              isDark: isDark,
+                              compact: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          cr.hasActiveLeave || cr.isLeaveDeclined
+                              ? '${cr.scheduledStart}–${cr.scheduledEnd} · ${cr.leaveReason ?? badgeText}'
+                              : (outStr != null
+                                  ? '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr · Out $outStr'
+                                  : '${cr.scheduledStart}–${cr.scheduledEnd} · In $inStr'),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: textSub,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (cr.isFlaggedShift && (cr.flaggedReason ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            cr.flaggedReason!,
+                            style: TextStyle(fontSize: 12, color: warningColor, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ],
+                    );
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      child: isCompactShiftRow
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: infoCol),
+                                    const SizedBox(width: 8),
+                                    badgeWidget,
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                actionControls,
+                              ],
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: infoCol),
+                                const SizedBox(width: 12),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    badgeWidget,
+                                    const SizedBox(height: 4),
+                                    actionControls,
+                                  ],
+                                ),
+                              ],
+                            ),
                     );
                   },
                 ),
@@ -4474,7 +4887,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   children: [
                     EditorialPageHeading(
                       title: 'Shifts',
-                      subtitle: '${_timetable.length} assigned shifts',
+                      subtitle: '${_timetable.length} assigned shifts · ${kDefaultClassRooms.join(", ")}',
                       isDark: isDark,
                       trailing: EditorialPrimaryButton(
                         label: 'Assign Shift',
@@ -4483,7 +4896,64 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         onPressed: _openAddTimetableDialog,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+                        border: Border.all(color: cardBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Global Shift Windows',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textDark),
+                              ),
+                              EditorialTextAction(
+                                label: 'Edit Global Times',
+                                leadingIcon: Icons.tune_rounded,
+                                onPressed: _openCustomizeShiftTimesSheet,
+                                color: brandColor,
+                                isDark: isDark,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: _shiftPresets.map((p) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.darkCardMuted : AppColors.lightCardMuted,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: cardBorder),
+                                ),
+                                child: Text(
+                                  '${p.name} · ${p.startTime} – ${p.endTime}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: textDark,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     EditorialFilterTabs<String>(
                       selected: _timetableFilterDay,
                       onChanged: (d) => setState(() => _timetableFilterDay = d),
@@ -5170,39 +5640,43 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                               ? '${cls.subjectName} · ${cls.leaveReason ?? clsLabel}'
                                               : '${cls.subjectName} · In $inStr · Out $outStr';
                                           return Padding(
-                                            padding: const EdgeInsets.only(top: 4),
-                                            child: Row(
+                                            padding: const EdgeInsets.only(top: 6),
+                                            child: Wrap(
+                                              spacing: 8,
+                                              runSpacing: 4,
+                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              alignment: WrapAlignment.spaceBetween,
                                               children: [
-                                                Expanded(
-                                                  child: Text(
-                                                    clsLine,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 12.5,
-                                                      color: textSub,
-                                                      fontFeatures: const [FontFeature.tabularFigures()],
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
                                                 Text(
-                                                  clsLabel,
+                                                  clsLine,
                                                   style: TextStyle(
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: clsColor,
+                                                    fontSize: 12.5,
+                                                    color: textSub,
+                                                    fontFeatures: const [FontFeature.tabularFigures()],
                                                   ),
                                                 ),
-                                                if (cls.isLeavePending) ...[
-                                                  const SizedBox(width: 8),
-                                                  EditorialTextAction(
-                                                    label: 'Approve',
-                                                    onPressed: () => _handleReviewShiftLeave(cls, true),
-                                                    color: brandColor,
-                                                    isDark: isDark,
-                                                  ),
-                                                ],
+                                                Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      clsLabel,
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: clsColor,
+                                                      ),
+                                                    ),
+                                                    if (cls.isLeavePending) ...[
+                                                      const SizedBox(width: 8),
+                                                      EditorialTextAction(
+                                                        label: 'Approve',
+                                                        onPressed: () => _handleReviewShiftLeave(cls, true),
+                                                        color: brandColor,
+                                                        isDark: isDark,
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
                                               ],
                                             ),
                                           );
@@ -5880,13 +6354,20 @@ class _PickerMenuOption<T> {
   });
 }
 
-class _ShiftPreset {
-  final String label;
-  final String start;
-  final String end;
-  const _ShiftPreset({
-    required this.label,
-    required this.start,
-    required this.end,
+class _ShiftEditorRow {
+  final StandardShiftSpec spec;
+  final TextEditingController nameController;
+  String startTime;
+  String endTime;
+  final String? oldStartTime;
+  final String? oldEndTime;
+
+  _ShiftEditorRow({
+    required this.spec,
+    required this.nameController,
+    required this.startTime,
+    required this.endTime,
+    this.oldStartTime,
+    this.oldEndTime,
   });
 }

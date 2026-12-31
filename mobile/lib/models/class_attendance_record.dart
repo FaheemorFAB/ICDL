@@ -3,56 +3,163 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/constants/app_colors.dart';
 
-/// Canonical three-shift schedule presets used across ICDL:
-/// - Fajr Shift: 4:00 AM - 8:00 AM
-/// - Asr Shift: 3:00 PM - 5:30 PM
-/// - Maghrib Shift: 5:30 PM - 8:00 PM
+/// Global configurable shift presets (canonical defaults: Fajr, Asr, Maghrib).
+/// Updated dynamically whenever Super Admin customizes global shift names or times.
 class StandardShiftSpec {
+  final String? id;
   final String name;
   final String startTime;
   final String endTime;
   final int startMinutes;
   final int endMinutes;
+  final int sortOrder;
 
   const StandardShiftSpec({
+    this.id,
     required this.name,
     required this.startTime,
     required this.endTime,
     required this.startMinutes,
     required this.endMinutes,
+    this.sortOrder = 0,
   });
 
-  static const List<StandardShiftSpec> presets = [
+  static const List<StandardShiftSpec> defaultPresets = [
     StandardShiftSpec(
+      id: 'default-fajr',
       name: 'Fajr',
       startTime: '04:00 AM',
       endTime: '08:00 AM',
       startMinutes: 240,
       endMinutes: 480,
+      sortOrder: 0,
     ),
     StandardShiftSpec(
+      id: 'default-asr',
       name: 'Asr',
       startTime: '03:00 PM',
       endTime: '05:30 PM',
       startMinutes: 900,
       endMinutes: 1050,
+      sortOrder: 1,
     ),
     StandardShiftSpec(
+      id: 'default-maghrib',
       name: 'Maghrib',
       startTime: '05:30 PM',
       endTime: '08:00 PM',
       startMinutes: 1050,
       endMinutes: 1200,
+      sortOrder: 2,
     ),
   ];
+
+  static final ValueNotifier<List<StandardShiftSpec>> presetsNotifier =
+      ValueNotifier<List<StandardShiftSpec>>(defaultPresets);
+
+  static List<StandardShiftSpec> get presets => presetsNotifier.value;
+
+  static void setGlobalPresets(List<StandardShiftSpec> next) {
+    if (next.isEmpty) {
+      presetsNotifier.value = defaultPresets;
+      return;
+    }
+    presetsNotifier.value = List<StandardShiftSpec>.unmodifiable(next);
+  }
+
+  static void resetGlobalPresets() {
+    presetsNotifier.value = defaultPresets;
+  }
+
+  static int? parseTimeMinutes(String raw) {
+    final clean = raw.trim().toUpperCase();
+    final match = RegExp(r'^(\d{1,2}):(\d{2})(?:\s*([AP]M))?$').firstMatch(clean);
+    if (match == null) return null;
+    int hour = int.tryParse(match.group(1)!) ?? -1;
+    final minute = int.tryParse(match.group(2)!) ?? -1;
+    final mer = match.group(3);
+    if (minute < 0 || minute > 59 || hour < 0 || hour > 23) return null;
+    if (mer != null) {
+      if (hour < 1 || hour > 12) return null;
+      if (mer == 'AM') {
+        hour = hour == 12 ? 0 : hour;
+      } else {
+        hour = hour == 12 ? 12 : hour + 12;
+      }
+    }
+    return hour * 60 + minute;
+  }
 
   static String? matchName(String startTime, String endTime) {
     final s = startTime.trim().toUpperCase();
     final e = endTime.trim().toUpperCase();
     for (final p in presets) {
-      if (p.startTime == s && p.endTime == e) return p.name;
+      if (p.startTime.trim().toUpperCase() == s &&
+          p.endTime.trim().toUpperCase() == e) {
+        return p.name;
+      }
+    }
+    final sMin = parseTimeMinutes(s);
+    final eMin = parseTimeMinutes(e);
+    if (sMin != null && eMin != null) {
+      for (final p in presets) {
+        if (p.startMinutes == sMin && p.endMinutes == eMin) return p.name;
+      }
     }
     return null;
+  }
+
+  factory StandardShiftSpec.fromJson(Map<String, dynamic> json) {
+    final startStr = (json['start_time'] ?? json['startTime'] ?? '04:00 AM').toString();
+    final endStr = (json['end_time'] ?? json['endTime'] ?? '08:00 AM').toString();
+    return StandardShiftSpec(
+      id: json['id']?.toString(),
+      name: (json['name'] ?? 'Shift').toString(),
+      startTime: startStr,
+      endTime: endStr,
+      startMinutes: (json['start_minutes'] as num?)?.toInt() ??
+          parseTimeMinutes(startStr) ??
+          240,
+      endMinutes: (json['end_minutes'] as num?)?.toInt() ??
+          parseTimeMinutes(endStr) ??
+          480,
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      if (id != null && !id!.startsWith('default-') && !id!.startsWith('custom-'))
+        'id': id,
+      'name': name,
+      'start_time': startTime,
+      'end_time': endTime,
+      'start_minutes': startMinutes,
+      'end_minutes': endMinutes,
+      'sort_order': sortOrder,
+    };
+  }
+
+  StandardShiftSpec copyWith({
+    String? id,
+    String? name,
+    String? startTime,
+    String? endTime,
+    int? startMinutes,
+    int? endMinutes,
+    int? sortOrder,
+  }) {
+    final nextStart = startTime ?? this.startTime;
+    final nextEnd = endTime ?? this.endTime;
+    return StandardShiftSpec(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      startTime: nextStart,
+      endTime: nextEnd,
+      startMinutes: startMinutes ?? parseTimeMinutes(nextStart) ?? this.startMinutes,
+      endMinutes: endMinutes ?? parseTimeMinutes(nextEnd) ?? this.endMinutes,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
   }
 }
 

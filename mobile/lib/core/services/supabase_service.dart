@@ -1789,6 +1789,178 @@ class SupabaseService {
   }
 
   // ---------------------------------------------------------------------------
+  // GLOBAL SHIFT TEMPLATES (CUSTOMIZE NAMES & START/END TIMES)
+  // ---------------------------------------------------------------------------
+  static const String _kCachedShiftTemplatesKey = 'icdl_cached_shift_templates_v1';
+
+  Future<List<StandardShiftSpec>> _getCachedShiftTemplates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(const Duration(seconds: 1));
+      final raw = prefs.getString(_kCachedShiftTemplatesKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        final parsed = decoded
+            .map((e) => StandardShiftSpec.fromJson(e as Map<String, dynamic>))
+            .toList();
+        if (parsed.isNotEmpty) return parsed;
+      }
+    } catch (_) {}
+    return List<StandardShiftSpec>.from(StandardShiftSpec.defaultPresets);
+  }
+
+  Future<void> _saveCachedShiftTemplates(List<StandardShiftSpec> list) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kCachedShiftTemplatesKey,
+        jsonEncode(list.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  /// Fetches active global shift templates from Supabase (falling back to local
+  /// cache or canonical Fajr / Asr / Maghrib defaults) and syncs [StandardShiftSpec].
+  Future<List<StandardShiftSpec>> getGlobalShiftTemplates() async {
+    if (_client != null) {
+      try {
+        final List<dynamic> rows = await _client!
+            .from('shift_templates')
+            .select()
+            .eq('is_active', true)
+            .order('sort_order', ascending: true)
+            .order('start_minutes', ascending: true);
+        if (rows.isNotEmpty) {
+          final list = rows
+              .map((r) => StandardShiftSpec.fromJson(r as Map<String, dynamic>))
+              .toList();
+          StandardShiftSpec.setGlobalPresets(list);
+          await _saveCachedShiftTemplates(list);
+          return list;
+        }
+      } catch (e) {
+        debugPrint('[Shifts] Global shift templates fallback: $e');
+      }
+    }
+
+    final fallback = await _getCachedShiftTemplates();
+    StandardShiftSpec.setGlobalPresets(fallback);
+    return fallback;
+  }
+
+  /// Saves customized global shift templates (names + start/end times) and
+  /// propagates time changes globally across matching staff timetable schedules.
+  Future<int> saveGlobalShiftTemplates(List<ShiftTemplateDraft> drafts) async {
+    if (drafts.isEmpty) {
+      throw Exception('Please keep at least one shift.');
+    }
+
+    final admin = _currentUser;
+    if (admin == null || admin.role != UserRole.superAdmin) {
+      throw Exception('Only Super Admin can customize global shift times.');
+    }
+
+    final sanitized = <ShiftTemplateDraft>[];
+    for (int i = 0; i < drafts.length; i++) {
+      final d = drafts[i];
+      final cleanName = d.spec.name.trim();
+      if (cleanName.isEmpty) {
+        throw Exception('Shift name cannot be empty.');
+      }
+      final sMins = StandardShiftSpec.parseTimeMinutes(d.spec.startTime);
+      final eMins = StandardShiftSpec.parseTimeMinutes(d.spec.endTime);
+      if (sMins == null || eMins == null || eMins <= sMins) {
+        throw Exception('End time must be after start time for "$cleanName".');
+      }
+      sanitized.add(
+        ShiftTemplateDraft(
+          spec: d.spec.copyWith(
+            name: cleanName,
+            startMinutes: sMins,
+            endMinutes: eMins,
+            sortOrder: i,
+          ),
+          oldStartTime: d.oldStartTime,
+          oldEndTime: d.oldEndTime,
+        ),
+      );
+    }
+
+    int propagated = 0;
+    List<StandardShiftSpec> savedTemplates =
+        sanitized.map((d) => d.spec).toList();
+
+    if (_client != null) {
+      try {
+        final payload = sanitized.map((d) {
+          return {
+            if (d.spec.id != null &&
+                !d.spec.id!.startsWith('default-') &&
+                !d.spec.id!.startsWith('custom-'))
+              'id': d.spec.id,
+            'name': d.spec.name,
+            'start_time': d.spec.startTime,
+            'end_time': d.spec.endTime,
+            'old_start_time': d.oldStartTime ?? '',
+            'old_end_time': d.oldEndTime ?? '',
+          };
+        }).toList();
+
+        final rpcRes = await _client!.rpc(
+          'save_global_shift_templates',
+          params: {'p_shifts': payload},
+        );
+        if (rpcRes is Map) {
+          if (rpcRes['success'] == false) {
+            throw Exception(rpcRes['message'] ?? 'Unable to save shift times.');
+          }
+          propagated = (rpcRes['propagated_schedules'] as num?)?.toInt() ?? 0;
+          if (rpcRes['templates'] is List) {
+            final parsed = (rpcRes['templates'] as List<dynamic>)
+                .map((r) => StandardShiftSpec.fromJson(r as Map<String, dynamic>))
+                .toList();
+            if (parsed.isNotEmpty) savedTemplates = parsed;
+          }
+        }
+      } catch (e) {
+        debugPrint('[Shifts] RPC save_global_shift_templates note: $e');
+        rethrow;
+      }
+    }
+
+    // Update local timetable cache to reflect global time changes immediately
+    final cachedTt = await _getCachedTimetableList();
+    if (cachedTt.isNotEmpty) {
+      bool changed = false;
+      final updatedTt = cachedTt.map((entry) {
+        for (final d in sanitized) {
+          final oldS = d.oldStartTime?.trim().toUpperCase();
+          final oldE = d.oldEndTime?.trim().toUpperCase();
+          if (oldS != null &&
+              oldE != null &&
+              (oldS != d.spec.startTime.toUpperCase() ||
+                  oldE != d.spec.endTime.toUpperCase()) &&
+              entry.startTime.trim().toUpperCase() == oldS &&
+              entry.endTime.trim().toUpperCase() == oldE) {
+            changed = true;
+            return entry.copyWith(
+              startTime: d.spec.startTime,
+              endTime: d.spec.endTime,
+            );
+          }
+        }
+        return entry;
+      }).toList();
+      if (changed) {
+        await _saveCachedTimetableList(updatedTt);
+      }
+    }
+
+    StandardShiftSpec.setGlobalPresets(savedTemplates);
+    await _saveCachedShiftTemplates(savedTemplates);
+    return propagated;
+  }
+
+  // ---------------------------------------------------------------------------
   // TIMETABLE & CLASS ALLOTMENTS
   // ---------------------------------------------------------------------------
   static const String _kCachedTimetableKey = 'icdl_cached_timetable_list';
@@ -1853,9 +2025,9 @@ class SupabaseService {
     try {
       final teachers = await getTeachersList();
       final defaultSlots = [
-        {'start': '08:30 AM', 'end': '10:00 AM', 'room': 'Main Darsgah (Hall 1)', 'day': 'Monday - Thursday'},
-        {'start': '10:30 AM', 'end': '12:00 PM', 'room': 'Darsgah B (Hall 2)', 'day': 'Monday - Thursday'},
-        {'start': '02:00 PM', 'end': '03:30 PM', 'room': 'Imam Bukhari Library', 'day': 'Friday & Saturday'},
+        {'start': '04:00 AM', 'end': '08:00 AM', 'room': 'Library Hall', 'day': 'Monday - Thursday'},
+        {'start': '03:00 PM', 'end': '05:30 PM', 'room': 'Room 1', 'day': 'Monday - Thursday'},
+        {'start': '05:30 PM', 'end': '08:00 PM', 'room': 'Room 2', 'day': 'Friday & Saturday'},
       ];
 
       for (var teacher in teachers) {
@@ -2171,6 +2343,18 @@ class SupabaseService {
 
   static String _dateString(DateTime dt) =>
       '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+}
+
+class ShiftTemplateDraft {
+  final StandardShiftSpec spec;
+  final String? oldStartTime;
+  final String? oldEndTime;
+
+  const ShiftTemplateDraft({
+    required this.spec,
+    this.oldStartTime,
+    this.oldEndTime,
+  });
 }
 
 class AttendanceExportBundle {

@@ -645,6 +645,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     }
     try {
       final campusFuture = _service.getActiveCampus().catchError((_) => _campus);
+      final shiftsFuture = _service.getGlobalShiftTemplates().catchError((_) => StandardShiftSpec.presets);
       final profileFuture = _service.fetchCurrentUserProfile(_currentTeacher.id).catchError((_) => null);
       final todayFuture = _service.getTeacherTodayStatus(_currentTeacher.id).catchError((_) => null);
       final timetableFuture = widget.initialTimetableOverride != null
@@ -658,6 +659,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           : _service.getTeacherClassAttendanceHistory(_currentTeacher.id, windowDays: 30).catchError((_) => <ClassAttendanceRecord>[]);
 
       final campus = await campusFuture;
+      await shiftsFuture;
       final freshProfile = await profileFuture;
       final profileToUse = freshProfile ?? _currentTeacher;
       final todayRec = await todayFuture;
@@ -1114,11 +1116,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         reverseDuration: _reducedMotion ? Duration.zero : const Duration(milliseconds: 200),
       ),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
       ),
       builder: (sheetCtx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          final mq = MediaQuery.of(ctx);
+          final bottomInset = mq.viewInsets.bottom;
+          final maxHeight = (mq.size.height * 0.90).clamp(320.0, 760.0);
           final effectiveReason = reasonCtrl.text.trim().isNotEmpty
               ? reasonCtrl.text.trim()
               : (pickedReason != null && pickedReason != 'Other' ? pickedReason! : '');
@@ -1126,260 +1130,309 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
 
           return SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
-              child: Center(
-                heightFactor: 1.0,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        'Request shift leave',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: textDark),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Leave applies only to the selected shift. Other shifts today remain open.',
-                        style: TextStyle(fontSize: 13.5, color: textMuted),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Select shift',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMuted),
-                      ),
-                      const SizedBox(height: 6),
-                      ...eligibleShifts.map((shift) {
-                        final isSel = selectedShift.id == shift.id;
-                        final preset = StandardShiftSpec.matchName(shift.startTime, shift.endTime);
-                        final timeLabel = preset != null
-                            ? '$preset · ${shift.startTime} – ${shift.endTime}'
-                            : '${shift.startTime} – ${shift.endTime}';
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: InkWell(
-                            onTap: () => setSheetState(() => selectedShift = shift),
-                            borderRadius: BorderRadius.circular(4),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                  child: Center(
+                    heightFactor: 1.0,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              width: 36,
+                              height: 4,
                               decoration: BoxDecoration(
-                                color: isSel ? amberSoft : Colors.transparent,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: isSel ? amber : border),
+                                color: border,
+                                borderRadius: BorderRadius.circular(2),
                               ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    isSel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                                    size: 18,
-                                    color: isSel ? amber : textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Request shift leave',
+                                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: textDark),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Leave applies only to the selected shift. Other shifts today remain open.',
+                                      style: TextStyle(fontSize: 13, height: 1.35, color: textMuted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: _isSubmittingLeave ? null : () => Navigator.pop(ctx),
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(Icons.close_rounded, color: textMuted, size: 20),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Select shift',
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          ...eligibleShifts.map((shift) {
+                            final isSel = selectedShift.id == shift.id;
+                            final preset = StandardShiftSpec.matchName(shift.startTime, shift.endTime);
+                            final timeLabel = preset != null
+                                ? '$preset · ${shift.startTime} – ${shift.endTime} · ${shift.room}'
+                                : '${shift.startTime} – ${shift.endTime} · ${shift.room}';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: InkWell(
+                                onTap: () => setSheetState(() => selectedShift = shift),
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  constraints: const BoxConstraints(minHeight: 50),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: isSel ? amberSoft : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: isSel ? amber : border),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          shift.subjectName,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isSel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                        size: 18,
+                                        color: isSel ? amber : textMuted,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              shift.subjectName,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: textDark,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              timeLabel,
+                                              softWrap: true,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: textMuted,
+                                                fontFeatures: const [FontFeature.tabularFigures()],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Quick reason',
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          LayoutBuilder(
+                            builder: (_, box) {
+                              final singleCol = box.maxWidth < 310;
+                              final itemW = singleCol
+                                  ? box.maxWidth
+                                  : (box.maxWidth - 8) / 2;
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: reasons.map((r) {
+                                  final isSel = pickedReason == r;
+                                  return SizedBox(
+                                    width: itemW,
+                                    child: InkWell(
+                                      onTap: () => setSheetState(() {
+                                        pickedReason = r;
+                                        if (r == 'Other') {
+                                          reasonCtrl.clear();
+                                        } else {
+                                          reasonCtrl.text = r;
+                                          reasonCtrl.selection = TextSelection.fromPosition(
+                                            TextPosition(offset: r.length),
+                                          );
+                                        }
+                                      }),
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Container(
+                                        constraints: const BoxConstraints(minHeight: 42),
+                                        alignment: Alignment.centerLeft,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        decoration: BoxDecoration(
+                                          color: isSel ? amberSoft : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: isSel ? amber : border,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          r,
+                                          softWrap: true,
                                           style: TextStyle(
                                             fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
+                                            fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                                             color: textDark,
                                           ),
                                         ),
-                                        Text(
-                                          timeLabel,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: textMuted,
-                                            fontFeatures: const [FontFeature.tabularFigures()],
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                                  );
+                                }).toList(),
+                              );
+                            },
                           ),
-                        );
-                      }),
-                      const SizedBox(height: 8),
-                      GridView.count(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 8,
-                        mainAxisSpacing: 8,
-                        childAspectRatio: 3.4,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: reasons.map((r) {
-                          final isSel = pickedReason == r;
-                          return InkWell(
-                            onTap: () => setSheetState(() {
-                              pickedReason = r;
-                              if (r == 'Other') {
-                                reasonCtrl.clear();
-                              } else {
-                                reasonCtrl.text = r;
-                                reasonCtrl.selection = TextSelection.fromPosition(
-                                  TextPosition(offset: r.length),
-                                );
+                          const SizedBox(height: 12),
+                          Text(
+                            'Reason',
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textMuted),
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: reasonCtrl,
+                            minLines: 2,
+                            maxLines: 3,
+                            maxLength: 500,
+                            onChanged: (val) => setSheetState(() {
+                              if (pickedReason != null &&
+                                  pickedReason != 'Other' &&
+                                  val.trim() != pickedReason) {
+                                pickedReason = 'Other';
                               }
                             }),
-                            borderRadius: BorderRadius.circular(4),
-                            child: Container(
-                              alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              decoration: BoxDecoration(
-                                color: isSel ? amberSoft : Colors.transparent,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: isSel ? amber : border,
-                                  width: 1,
-                                ),
+                            style: TextStyle(fontSize: 15.5, color: textDark),
+                            decoration: InputDecoration(
+                              hintText: 'Write your reason for leave...',
+                              hintStyle: TextStyle(fontSize: 14.5, color: textMuted),
+                              counterText: '',
+                              filled: true,
+                              fillColor: isDark ? const Color(0xFF0D1511) : const Color(0xFFF3F5F2),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                                borderSide: BorderSide(color: border),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(6),
+                                borderSide: BorderSide(color: amber, width: 1.5),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: !canSend
+                                  ? null
+                                  : () async {
+                                      final reason = effectiveReason;
+                                      final shift = selectedShift;
+                                      final navigator = Navigator.of(ctx);
+                                      setState(() => _isSubmittingLeave = true);
+                                      try {
+                                        final now = DateTime.now();
+                                        final res = await _service.submitShiftLeave(
+                                          timetableEntryId: shift.id,
+                                          reason: reason,
+                                          date: now,
+                                        );
+                                        if (ctx.mounted) navigator.pop();
+                                        if (mounted) {
+                                          final newRec = ClassAttendanceRecord(
+                                            id: res['attendance_id']?.toString() ??
+                                                'shift-leave-${shift.id}-${now.millisecondsSinceEpoch}',
+                                            timetableEntryId: shift.id,
+                                            teacherId: _currentTeacher.id,
+                                            teacherName: _currentTeacher.fullName,
+                                            teacherIssuedId: _currentTeacher.issuedId ?? '',
+                                            campusId: _campus.id,
+                                            subjectName: shift.subjectName,
+                                            room: shift.room,
+                                            date: DateTime(now.year, now.month, now.day),
+                                            scheduledStart: shift.startTime,
+                                            scheduledEnd: shift.endTime,
+                                            status: ClassAttendanceStatus.absent,
+                                            leaveStatus: 'pending',
+                                            leaveReason: reason,
+                                          );
+                                          setState(() {
+                                            _isSubmittingLeave = false;
+                                            _checkInErrorCode = null;
+                                            _classActionFeedback =
+                                                'Shift leave requested for ${shift.subjectName}. Other shifts remain open.';
+                                            _todayClassesAttendance = [
+                                              ..._todayClassesAttendance
+                                                  .where((c) => c.timetableEntryId != shift.id),
+                                              newRec,
+                                            ];
+                                          });
+                                          _syncEventNotificationEngine();
+                                          _syncAssignmentMonitor();
+                                          _loadData();
+                                        }
+                                      } catch (_) {
+                                        if (ctx.mounted) navigator.pop();
+                                        if (mounted) {
+                                          setState(() => _isSubmittingLeave = false);
+                                          _triggerFailure('network_error');
+                                        }
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: amber,
+                                disabledBackgroundColor: amber.withValues(alpha: 0.4),
+                                foregroundColor: Colors.white,
+                                disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                               ),
                               child: Text(
-                                r,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-                                  color: textDark,
-                                ),
+                                _isSubmittingLeave ? 'Sending...' : 'Send shift leave request',
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Reason',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textMuted),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: reasonCtrl,
-                        minLines: 2,
-                        maxLines: 3,
-                        maxLength: 500,
-                        onChanged: (val) => setSheetState(() {
-                          if (pickedReason != null &&
-                              pickedReason != 'Other' &&
-                              val.trim() != pickedReason) {
-                            pickedReason = 'Other';
-                          }
-                        }),
-                        style: TextStyle(fontSize: 16, color: textDark),
-                        decoration: InputDecoration(
-                          hintText: 'Write your reason for leave...',
-                          hintStyle: TextStyle(fontSize: 15, color: textMuted),
-                          counterText: '',
-                          filled: true,
-                          fillColor: isDark ? const Color(0xFF0D1511) : const Color(0xFFF3F5F2),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(4)),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(4),
-                            borderSide: BorderSide(color: border),
                           ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(4),
-                            borderSide: BorderSide(color: amber, width: 1.5),
+                          const SizedBox(height: 4),
+                          SizedBox(
+                            height: 44,
+                            child: TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              style: TextButton.styleFrom(
+                                foregroundColor: textMuted,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              ),
+                              child: const Text('Cancel', style: TextStyle(fontSize: 15)),
+                            ),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 48,
-                        child: ElevatedButton(
-                          onPressed: !canSend
-                              ? null
-                              : () async {
-                                  final reason = effectiveReason;
-                                  final shift = selectedShift;
-                                  final navigator = Navigator.of(ctx);
-                                  setState(() => _isSubmittingLeave = true);
-                                  try {
-                                    final now = DateTime.now();
-                                    final res = await _service.submitShiftLeave(
-                                      timetableEntryId: shift.id,
-                                      reason: reason,
-                                      date: now,
-                                    );
-                                    if (ctx.mounted) navigator.pop();
-                                    if (mounted) {
-                                      final newRec = ClassAttendanceRecord(
-                                        id: res['attendance_id']?.toString() ??
-                                            'shift-leave-${shift.id}-${now.millisecondsSinceEpoch}',
-                                        timetableEntryId: shift.id,
-                                        teacherId: _currentTeacher.id,
-                                        teacherName: _currentTeacher.fullName,
-                                        teacherIssuedId: _currentTeacher.issuedId ?? '',
-                                        campusId: _campus.id,
-                                        subjectName: shift.subjectName,
-                                        room: shift.room,
-                                        date: DateTime(now.year, now.month, now.day),
-                                        scheduledStart: shift.startTime,
-                                        scheduledEnd: shift.endTime,
-                                        status: ClassAttendanceStatus.absent,
-                                        leaveStatus: 'pending',
-                                        leaveReason: reason,
-                                      );
-                                      setState(() {
-                                        _isSubmittingLeave = false;
-                                        _checkInErrorCode = null;
-                                        _classActionFeedback =
-                                            'Shift leave requested for ${shift.subjectName}. Other shifts remain open.';
-                                        _todayClassesAttendance = [
-                                          ..._todayClassesAttendance
-                                              .where((c) => c.timetableEntryId != shift.id),
-                                          newRec,
-                                        ];
-                                      });
-                                      _syncEventNotificationEngine();
-                                      _syncAssignmentMonitor();
-                                      _loadData();
-                                    }
-                                  } catch (_) {
-                                    if (ctx.mounted) navigator.pop();
-                                    if (mounted) {
-                                      setState(() => _isSubmittingLeave = false);
-                                      _triggerFailure('network_error');
-                                    }
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: amber,
-                            disabledBackgroundColor: amber.withValues(alpha: 0.4),
-                            foregroundColor: Colors.white,
-                            disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          ),
-                          child: Text(
-                            _isSubmittingLeave ? 'Sending...' : 'Send shift leave request',
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        height: 44,
-                        child: TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: TextButton.styleFrom(
-                            foregroundColor: textMuted,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                          ),
-                          child: const Text('Cancel', style: TextStyle(fontSize: 15)),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

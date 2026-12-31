@@ -632,7 +632,7 @@ class EditorialLeaveRequestRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 430;
+        final isNarrow = constraints.maxWidth < 520;
         final metaLine = teacherId.isNotEmpty ? '$teacherId · $reason' : reason;
 
         final infoBlock = Column(
@@ -640,6 +640,7 @@ class EditorialLeaveRequestRow extends StatelessWidget {
           children: [
             Text(
               teacherName,
+              softWrap: true,
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -647,9 +648,10 @@ class EditorialLeaveRequestRow extends StatelessWidget {
               ),
             ),
             if ((shiftLabel ?? '').trim().isNotEmpty) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 shiftLabel!,
+                softWrap: true,
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -660,6 +662,7 @@ class EditorialLeaveRequestRow extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               metaLine,
+              softWrap: true,
               style: TextStyle(
                 fontSize: 13,
                 color: sub,
@@ -674,8 +677,8 @@ class EditorialLeaveRequestRow extends StatelessWidget {
         );
 
         final actionRow = Wrap(
-          spacing: 12,
-          runSpacing: 6,
+          spacing: 10,
+          runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
