@@ -1519,6 +1519,9 @@ void main() {
     tester.view.physicalSize = const Size(960, 800);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Core Workflows'), findsOneWidget);
+    // Verify top-right action controls align flush near the extreme right edge (not middle)
+    expect(tester.getTopRight(find.text('Sign In')).dx, greaterThan(880));
+    expect(tester.getTopRight(find.byTooltip('Themes & Fonts')).dx, greaterThan(720));
     expect(tester.takeException(), isNull);
   });
 

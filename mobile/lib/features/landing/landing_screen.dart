@@ -108,74 +108,85 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                     child: Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.asset(
-                            'assets/images/logo.png',
-                            width: 36,
-                            height: 36,
-                            fit: BoxFit.cover,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.asset(
+                                  'assets/images/logo.png',
+                                  width: 36,
+                                  height: 36,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              SizedBox(width: isCompact ? 8 : 12),
+                              Flexible(child: brandColumn),
+                              if (isDesktop) ...[
+                                SizedBox(width: w >= 1080 ? 36 : 20),
+                                _headerLink('Workflows', () => _scrollToSection(_capabilitiesKey), textSub),
+                                SizedBox(width: w >= 1080 ? 20 : 12),
+                                _headerLink('Mobile App', () => _scrollToSection(_downloadsKey), textSub),
+                              ],
+                            ],
                           ),
                         ),
-                        SizedBox(width: isCompact ? 8 : 12),
-                        Flexible(child: brandColumn),
-                        if (isDesktop) ...[
-                          SizedBox(width: w >= 1080 ? 36 : 20),
-                          _headerLink('Workflows', () => _scrollToSection(_capabilitiesKey), textSub),
-                          SizedBox(width: w >= 1080 ? 20 : 12),
-                          _headerLink('Mobile App', () => _scrollToSection(_downloadsKey), textSub),
-                        ],
-                        const Spacer(),
-                        IconButton(
-                          icon: Icon(
-                            Icons.palette_outlined,
-                            color: textSub,
-                            size: isCompact ? 19 : 20,
-                          ),
-                          tooltip: 'Themes & Fonts',
-                          style: IconButton.styleFrom(
-                            minimumSize: Size(isCompact ? 34 : 40, 38),
-                            padding: EdgeInsets.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          onPressed: () => openAppearanceCustomizerSheet(
-                            context,
-                            isDarkMode: isDark,
-                            onToggleLightDark: widget.onToggleTheme,
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                            color: textSub,
-                            size: isCompact ? 19 : 20,
-                          ),
-                          tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                          style: IconButton.styleFrom(
-                            minimumSize: Size(isCompact ? 34 : 40, 38),
-                            padding: EdgeInsets.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          onPressed: widget.onToggleTheme,
-                        ),
-                        SizedBox(width: isCompact ? 4 : 8),
-                        SizedBox(
-                          height: 38,
-                          child: ElevatedButton.icon(
-                            onPressed: () => widget.onOpenLogin(initialTab: 0),
-                            icon: const Text(
-                              'Sign In',
-                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                        const SizedBox(width: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: Icon(
+                                Icons.palette_outlined,
+                                color: textSub,
+                                size: isCompact ? 19 : 20,
+                              ),
+                              tooltip: 'Themes & Fonts',
+                              style: IconButton.styleFrom(
+                                minimumSize: Size(isCompact ? 34 : 40, 38),
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () => openAppearanceCustomizerSheet(
+                                context,
+                                isDarkMode: isDark,
+                                onToggleLightDark: widget.onToggleTheme,
+                              ),
                             ),
-                            label: const Icon(Icons.arrow_forward_rounded, size: 15),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: brand,
-                              foregroundColor: EditorialTokens.ctaFg(isDark),
-                              elevation: 0,
-                              padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            IconButton(
+                              icon: Icon(
+                                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                                color: textSub,
+                                size: isCompact ? 19 : 20,
+                              ),
+                              tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                              style: IconButton.styleFrom(
+                                minimumSize: Size(isCompact ? 34 : 40, 38),
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: widget.onToggleTheme,
                             ),
-                          ),
+                            SizedBox(width: isCompact ? 4 : 8),
+                            SizedBox(
+                              height: 38,
+                              child: ElevatedButton.icon(
+                                onPressed: () => widget.onOpenLogin(initialTab: 0),
+                                icon: const Text(
+                                  'Sign In',
+                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                                ),
+                                label: const Icon(Icons.arrow_forward_rounded, size: 15),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: brand,
+                                  foregroundColor: EditorialTokens.ctaFg(isDark),
+                                  elevation: 0,
+                                  padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
