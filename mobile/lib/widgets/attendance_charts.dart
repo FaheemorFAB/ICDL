@@ -106,11 +106,7 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                       ),
                     ),
                     Text(
-                      total == 0
-                          ? 'No working days in range'
-                          : total == 1
-                              ? '1 working day tracked'
-                              : '$total working days tracked',
+                      total == 0 ? 'No records' : '${total}d',
                       style: TextStyle(fontSize: 11.5, color: textMuted),
                     ),
                   ],
@@ -212,27 +208,12 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
           Divider(height: 1, color: border),
           const SizedBox(height: 14),
 
-          // Daily Bar Chart Timeline
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Daily Timeline',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textSub),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  'Tap bar to inspect',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: textMuted),
-                ),
-              ),
-            ],
+          // Daily Bar Chart Timeline (horizontally scrollable across all ranges)
+          Text(
+            'Daily Timeline',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textSub),
           ),
           const SizedBox(height: 12),
 
@@ -245,12 +226,12 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: border),
               ),
-              child: Text('No attendance activity recorded yet', style: TextStyle(fontSize: 12.5, color: textMuted)),
+              child: Text('No records yet', style: TextStyle(fontSize: 12.5, color: textMuted)),
             )
           else ...[
             Container(
               height: 126,
-              padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+              padding: const EdgeInsets.fromLTRB(10, 14, 10, 8),
               decoration: BoxDecoration(
                 color: subBg,
                 borderRadius: BorderRadius.circular(6),
@@ -259,15 +240,11 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   const double axisBottomPad = 20.0;
+                  const double barWidth = 16.0;
+                  const double slotWidth = 34.0;
                   final plotHeight = math.max(40.0, constraints.maxHeight - axisBottomPad);
-                  final double barWidth = items.length <= 7
-                      ? 20.0
-                      : (items.length <= 14 ? 14.0 : 8.5);
-                  final bool useFixedCompactSlots = items.length < 7;
-                  final double compactSlotWidth = math.min(
-                    44.0,
-                    math.max(32.0, constraints.maxWidth / 7),
-                  );
+                  final double trackWidth =
+                      math.max(constraints.maxWidth, items.length * slotWidth);
 
                   Widget buildBarItem(int i) {
                     final rec = items[i];
@@ -279,18 +256,13 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                             ? 0.34 + (0.66 * rec.presentFraction)
                             : 0.34);
                     final barHeight = math.max(12.0, (plotHeight - 10) * heightFactor);
-                    final showDay = useFixedCompactSlots ||
-                        items.length <= 14 ||
-                        i == 0 ||
-                        i == items.length - 1 ||
-                        i % 5 == 0;
 
                     return GestureDetector(
                       key: ValueKey('timeline-bar-$i'),
                       behavior: HitTestBehavior.opaque,
                       onTap: () => setState(() => _selectedBarIndex = i),
                       child: SizedBox(
-                        width: useFixedCompactSlots ? compactSlotWidth : null,
+                        width: slotWidth,
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
@@ -321,7 +293,7 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                             SizedBox(
                               height: 14,
                               child: Text(
-                                showDay ? '${rec.date.day}' : '',
+                                '${rec.date.day}',
                                 maxLines: 1,
                                 style: TextStyle(
                                   fontSize: 10,
@@ -337,41 +309,37 @@ class _AttendanceAnalyticsPanelState extends State<AttendanceAnalyticsPanel> {
                     );
                   }
 
-                  return Stack(
-                    children: [
-                      // Subtle chart guidelines and baseline anchored above day labels
-                      Positioned.fill(
-                        bottom: axisBottomPad,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(height: 1, color: border.withValues(alpha: 0.35)),
-                            Container(height: 1, color: border.withValues(alpha: 0.35)),
-                            Container(height: 1, color: border.withValues(alpha: 0.85)),
-                          ],
-                        ),
-                      ),
-                      if (useFixedCompactSlots)
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  return SingleChildScrollView(
+                    key: const ValueKey('attendance-overview-hscroll'),
+                    scrollDirection: Axis.horizontal,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: SizedBox(
+                      width: trackWidth,
+                      height: constraints.maxHeight,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            bottom: axisBottomPad,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(height: 1, color: border.withValues(alpha: 0.35)),
+                                Container(height: 1, color: border.withValues(alpha: 0.35)),
+                                Container(height: 1, color: border.withValues(alpha: 0.85)),
+                              ],
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.bottomLeft,
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: List.generate(items.length, buildBarItem),
                             ),
                           ),
-                        )
-                      else
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: List.generate(
-                            items.length,
-                            (i) => Expanded(child: buildBarItem(i)),
-                          ),
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   );
                 },
               ),

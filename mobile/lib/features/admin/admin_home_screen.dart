@@ -5792,12 +5792,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           items: [
                             EditorialMetricItem(
                               label: 'Present',
-                              value: metricTotal > 0 ? '$metricPresent/$metricTotal' : '0',
+                              value: '$metricPresent',
                               valueColor: brandColor,
                             ),
                             EditorialMetricItem(
                               label: 'Leave',
-                              value: metricTotal > 0 ? '$metricLeave/$metricTotal' : '0',
+                              value: '$metricLeave',
                               valueColor: metricLeave > 0 ? warningColor : textDark,
                             ),
                             EditorialMetricItem(
@@ -5807,7 +5807,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                             ),
                             EditorialMetricItem(
                               label: 'Absent',
-                              value: metricTotal > 0 ? '$metricAbsent/$metricTotal' : '0',
+                              value: '$metricAbsent',
                               valueColor: metricAbsent > 0 ? dangerColor : textDark,
                             ),
                             EditorialMetricItem(label: 'Rate', value: '$ratePct%', valueColor: textDark),

@@ -18,7 +18,6 @@ import '../../models/campus.dart';
 import '../../models/class_attendance_record.dart';
 import '../../models/timetable_entry.dart';
 import '../../models/user_profile.dart';
-import '../../widgets/attendance_charts.dart';
 
 enum ClassShiftPhase {
   leave,
@@ -2720,8 +2719,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final isPendingLeave = rec?.isLeavePending == true;
 
     String? eyebrow;
-    String headline = 'No shifts scheduled today';
-    String detail = 'Open your full schedule to view assigned shifts or request leave.';
+    String headline = 'No shifts today';
+    String detail = 'View schedule or request leave.';
     String? nextSubject;
     String? nextMeta;
     Color accent = brand;
@@ -2890,7 +2889,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Need leave for a specific shift?',
+                          'Request shift leave',
                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: textDark),
                         ),
                       ),
@@ -3548,83 +3547,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       return !d.isBefore(cutoffDay) && !d.isAfter(todayDay);
     }).toList();
 
-    final windowedDaily = _history.where((r) {
-      final d = DateTime(r.date.year, r.date.month, r.date.day);
-      return !d.isBefore(cutoffDay) && !d.isAfter(todayDay);
-    }).toList();
-
-    // Compute headline stats from shift records (with legacy daily fallback)
-    int presentCount = 0;
-    int onTimeCount = 0;
-    int lateCount = 0;
-    int leaveCount = 0;
-    int missedCount = 0;
-    int flaggedCount = 0;
-
-    if (windowedClasses.isNotEmpty) {
-      for (final c in windowedClasses) {
-        if (c.isPresent || (c.isCheckedIn && !c.isFlaggedShift)) {
-          presentCount++;
-          if (c.arrivalStatus == ClassArrivalStatus.late) {
-            lateCount++;
-          } else {
-            onTimeCount++;
-          }
-        } else if (c.isLeaveApproved) {
-          leaveCount++;
-        } else if (c.isFlaggedShift) {
-          flaggedCount++;
-          missedCount++;
-        } else if (!c.isLeavePending) {
-          missedCount++;
-        }
-      }
-    } else if (windowedDaily.isNotEmpty) {
-      for (final r in windowedDaily) {
-        if (r.status == AttendanceStatus.present) {
-          presentCount++;
-          onTimeCount++;
-        } else if (r.status == AttendanceStatus.leave) {
-          leaveCount++;
-        } else if (!r.isLeavePending) {
-          missedCount++;
-        }
-      }
-    }
-
-    final int evaluatedDenom = presentCount + missedCount;
-    final int completionPct = evaluatedDenom > 0
-        ? ((presentCount * 100) / evaluatedDenom).round()
-        : 0;
-    final int punctualityPct = presentCount > 0
-        ? ((onTimeCount * 100) / presentCount).round()
-        : 0;
-
-    // Calculate consecutive working days streak (chronological latest -> backward)
-    final Map<String, bool> dayPresentMap = {};
-    for (final c in allClassRecords) {
-      final k = dateKey(c.date);
-      final ok = c.isPresent || (c.isCheckedIn && !c.isFlaggedShift);
-      dayPresentMap[k] = (dayPresentMap[k] ?? false) || ok;
-    }
-    for (final d in _history) {
-      final k = dateKey(d.date);
-      if (d.status == AttendanceStatus.present) {
-        dayPresentMap[k] = true;
-      } else if (d.status == AttendanceStatus.absent && !dayPresentMap.containsKey(k)) {
-        dayPresentMap[k] = false;
-      }
-    }
-    final sortedDays = dayPresentMap.keys.toList()..sort((a, b) => b.compareTo(a));
-    int streakDays = 0;
-    for (final dk in sortedDays) {
-      if (dayPresentMap[dk] == true) {
-        streakDays++;
-      } else {
-        break;
-      }
-    }
-
     // Group per-shift performance stats cleanly
     final Map<String, _PerfShiftBucket> shiftBuckets = {};
     for (final c in windowedClasses) {
@@ -3656,30 +3578,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     }
     final shiftStatsList = shiftBuckets.values.toList()
       ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
-
-    // Build daily summary timeline feed for AttendanceAnalyticsPanel when only classHistory exists
-    final List<TeacherAttendanceRecord> chartRecords;
-    if (_history.isNotEmpty) {
-      chartRecords = _history;
-    } else {
-      final Map<String, List<ClassAttendanceRecord>> byDateCls = {};
-      for (final c in allClassRecords) {
-        byDateCls.putIfAbsent(dateKey(c.date), () => []).add(c);
-      }
-      chartRecords = byDateCls.entries.map((e) {
-        final list = e.value;
-        final d = DateTime(list.first.date.year, list.first.date.month, list.first.date.day);
-        return SupabaseService.resolveDailyRecordWithShifts(
-          teacherId: _currentTeacher.id,
-          teacherName: _currentTeacher.fullName,
-          teacherIssuedId: _currentTeacher.issuedId ?? '',
-          assignedClasses: _currentTeacher.assignedClasses,
-          date: d,
-          teacherTimetable: _timetable,
-          dayClassRecords: list,
-        );
-      }).toList();
-    }
 
     // Combined activity timeline rows (for detailed shift & leave inspection)
     final shiftDateKeys = allClassRecords.map((c) => dateKey(c.date)).toSet();
@@ -3725,28 +3623,16 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 10, bottom: 12),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Row(
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Performance',
-                    style: EditorialTokens.serifDisplay(
-                      fontSize: 24,
-                      color: textDark,
-                    ),
+              Expanded(
+                child: Text(
+                  'Performance',
+                  style: EditorialTokens.serifDisplay(
+                    fontSize: 23,
+                    color: textDark,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Last $_perfWindowDays days · Attendance & punctuality',
-                    style: TextStyle(fontSize: 12.5, color: textMuted),
-                  ),
-                ],
+                ),
               ),
               EditorialFilterTabs<int>(
                 selected: _perfWindowDays,
@@ -3762,47 +3648,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           ),
         ),
 
-        // KPI Summary Strip
-        EditorialEntrance(
-          index: 0,
-          child: EditorialSummaryMetric(
-            isDark: isDark,
-            items: [
-              EditorialMetricItem(
-                label: 'Completion',
-                value: '$completionPct%',
-                valueColor: completionPct >= 80 ? presentCol : (completionPct >= 50 ? goldCol : absentCol),
-                icon: Icons.verified_outlined,
-              ),
-              EditorialMetricItem(
-                label: 'On-Time',
-                value: presentCount > 0 ? '$punctualityPct%' : '--',
-                valueColor: presentCount > 0 ? brand : textDark,
-                icon: Icons.schedule_rounded,
-              ),
-              EditorialMetricItem(
-                label: 'Present',
-                value: evaluatedDenom > 0 ? '$presentCount/$evaluatedDenom' : '$presentCount',
-                valueColor: presentCol,
-              ),
-              EditorialMetricItem(
-                label: 'Leaves',
-                value: '$leaveCount',
-                valueColor: leaveCount > 0 ? leaveCol : textDark,
-              ),
-              EditorialMetricItem(
-                label: 'Streak',
-                value: '${streakDays}d',
-                valueColor: streakDays > 0 ? goldCol : textDark,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
         // Shift Attendance Glow Heatmap
         EditorialEntrance(
-          index: 1,
+          index: 0,
           child: _buildShiftAttendanceHeatmap(
             isDark: isDark,
             cardBg: cardBg,
@@ -3822,86 +3670,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         ),
         const SizedBox(height: 14),
 
-        // Punctuality & Attendance Breakdown Strip (when shift data exists)
-        if (presentCount > 0 || missedCount > 0 || leaveCount > 0) ...[
+        // Per-Shift Breakdown
+        if (shiftStatsList.isNotEmpty) ...[
           EditorialEntrance(
             index: 1,
             child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: cardBorder),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'Arrival & Completion',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
-                      ),
-                      Text(
-                        '$onTimeCount on-time · $lateCount late${flaggedCount > 0 ? " · $flaggedCount flagged" : ""}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: textSub,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: SizedBox(
-                      height: 8,
-                      child: Row(
-                        children: [
-                          if (onTimeCount > 0)
-                            Expanded(flex: onTimeCount, child: ColoredBox(color: presentCol)),
-                          if (lateCount > 0)
-                            Expanded(flex: lateCount, child: ColoredBox(color: goldCol)),
-                          if (leaveCount > 0)
-                            Expanded(flex: leaveCount, child: ColoredBox(color: leaveCol)),
-                          if (missedCount > 0)
-                            Expanded(flex: missedCount, child: ColoredBox(color: absentCol)),
-                          if (onTimeCount + lateCount + leaveCount + missedCount == 0)
-                            Expanded(child: ColoredBox(color: cardBorder)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 6,
-                    children: [
-                      _perfLegendChip('On-Time ($onTimeCount)', presentCol, textSub),
-                      _perfLegendChip('Late ($lateCount)', goldCol, textSub),
-                      _perfLegendChip('Leave ($leaveCount)', leaveCol, textSub),
-                      _perfLegendChip('Missed ($missedCount)', absentCol, textSub),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-
-        // Per-Shift Completion Breakdown
-        if (shiftStatsList.isNotEmpty) ...[
-          EditorialEntrance(
-            index: 2,
-            child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: BorderRadius.circular(8),
@@ -3914,14 +3688,17 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                     'By Shift',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   for (int i = 0; i < shiftStatsList.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 12),
+                    if (i > 0) const SizedBox(height: 10),
                     Builder(
                       builder: (_) {
                         final s = shiftStatsList[i];
                         final denom = s.present + s.missed;
-                        final pct = denom > 0 ? ((s.present * 100) / denom).round() : (s.leave > 0 ? 100 : 0);
+                        final double ratio = denom > 0 ? (s.present / denom).clamp(0.0, 1.0) : 1.0;
+                        final barCol = denom > 0
+                            ? (ratio >= 0.8 ? presentCol : (ratio >= 0.5 ? goldCol : absentCol))
+                            : leaveCol;
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -3937,11 +3714,11 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  denom > 0 ? '${s.present}/$denom ($pct%)' : '${s.leave} leave',
+                                  denom > 0 ? '${s.present}' : '${s.leave}',
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: pct >= 80 ? presentCol : (pct >= 50 ? goldCol : absentCol),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: barCol,
                                     fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
                                 ),
@@ -3952,17 +3729,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                               borderRadius: BorderRadius.circular(3),
                               child: LinearProgressIndicator(
                                 minHeight: 6,
-                                value: denom > 0 ? (s.present / denom).clamp(0.0, 1.0) : 1.0,
+                                value: ratio,
                                 backgroundColor: cardBorder.withValues(alpha: 0.5),
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  denom > 0 ? (pct >= 80 ? presentCol : (pct >= 50 ? goldCol : absentCol)) : leaveCol,
-                                ),
+                                valueColor: AlwaysStoppedAnimation<Color>(barCol),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${s.onTime} on-time · ${s.late} late · ${s.leave} leave · ${s.missed} missed',
-                              style: TextStyle(fontSize: 11.5, color: textMuted),
                             ),
                           ],
                         );
@@ -3976,37 +3746,12 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           const SizedBox(height: 14),
         ],
 
-        // Interactive Attendance Overview & Timeline Chart
-        if (chartRecords.isNotEmpty) ...[
-          EditorialEntrance(
-            index: 3,
-            child: AttendanceAnalyticsPanel(
-              records: chartRecords,
-              windowDays: _perfWindowDays,
-              onWindowChanged: (d) => setState(() => _perfWindowDays = d),
-              isDarkMode: isDark,
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-
-        // Recent Shift Activity Log
+        // Shift Log
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Shift Log',
-                  style: EditorialTokens.serifDisplay(fontSize: 18, color: textDark),
-                ),
-              ),
-              if (combinedRows.isNotEmpty)
-                Text(
-                  '${filteredRows.length} / ${combinedRows.length}',
-                  style: TextStyle(fontSize: 12, color: textMuted),
-                ),
-            ],
+          child: Text(
+            'Shift Log',
+            style: EditorialTokens.serifDisplay(fontSize: 18, color: textDark),
           ),
         ),
         if (combinedRows.isNotEmpty) ...[
@@ -4082,21 +3827,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               ),
             ),
           ),
-      ],
-    );
-  }
-
-  Widget _perfLegendChip(String label, Color dotCol, Color textCol) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: dotCol, borderRadius: BorderRadius.circular(2)),
-        ),
-        const SizedBox(width: 5),
-        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textCol)),
       ],
     );
   }
@@ -4188,19 +3918,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Shift Heatmap',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
-                ),
-              ),
-              Text(
-                'Brighter = more attended',
-                style: TextStyle(fontSize: 11, color: textMuted),
-              ),
-            ],
+          Text(
+            'Shift Heatmap',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
           ),
           const SizedBox(height: 10),
           Row(
@@ -4319,42 +4039,16 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
             ),
           ],
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  selLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: textSub,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Less', style: TextStyle(fontSize: 10, color: textMuted)),
-                  const SizedBox(width: 4),
-                  for (final alpha in [0.14, 0.42, 0.72, 0.96])
-                    Container(
-                      width: 10,
-                      height: 10,
-                      margin: const EdgeInsets.only(right: 3),
-                      decoration: BoxDecoration(
-                        color: glowBase.withValues(alpha: alpha),
-                        borderRadius: BorderRadius.circular(2.5),
-                      ),
-                    ),
-                  const SizedBox(width: 2),
-                  Text('Brighter', style: TextStyle(fontSize: 10, color: textMuted)),
-                ],
-              ),
-            ],
+          Text(
+            selLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: textSub,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),

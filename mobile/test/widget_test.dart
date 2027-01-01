@@ -350,7 +350,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Attendance Overview'), findsOneWidget);
-    expect(find.text('4 working days tracked'), findsOneWidget);
+    expect(find.text('4d'), findsOneWidget);
     expect(find.text('50%'), findsNWidgets(2)); // Donut center + Present legend row
     expect(find.text('25%'), findsNWidgets(2)); // Leave + Absent legend rows
 
@@ -378,7 +378,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('1 working day tracked'), findsOneWidget);
+    expect(find.text('1d'), findsOneWidget);
     final singleBarRect = tester.getSize(
       find.descendant(
         of: find.byKey(const ValueKey('timeline-bar-0')),
@@ -576,9 +576,9 @@ void main() {
     expect(find.text('T-1001 · Computer Science'), findsOneWidget);
     expect(find.text('Not marked yet'), findsNothing);
     expect(find.text('Tap to\nmark present'), findsNothing);
-    expect(find.text('No shifts scheduled today'), findsOneWidget);
+    expect(find.text('No shifts today'), findsOneWidget);
     expect(find.text('View full schedule'), findsOneWidget);
-    expect(find.text('Need leave for a specific shift?'), findsNothing);
+    expect(find.text('Request shift leave'), findsNothing);
     expect(find.text('This week'), findsOneWidget);
     expect(find.text('Full schedule'), findsOneWidget);
 
@@ -2451,14 +2451,17 @@ void main() {
 
     expect(find.textContaining('Fajr Tajweed'), findsWidgets);
     expect(find.textContaining('Asr Hadith'), findsWidgets);
-    expect(find.text('Need leave for a specific shift?'), findsOneWidget);
+    expect(find.text('Request shift leave'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Need leave for a specific shift?'));
-    await tester.tap(find.text('Need leave for a specific shift?'));
+    await tester.ensureVisible(find.text('Request shift leave'));
+    await tester.tap(find.text('Request shift leave'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Request shift leave'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('Request shift leave')),
+      findsOneWidget,
+    );
     expect(find.text('Select shift'), findsOneWidget);
     expect(find.text('Send shift leave request'), findsOneWidget);
     expect(
@@ -2644,11 +2647,14 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.ensureVisible(find.text('Need leave for a specific shift?'));
-    await tester.tap(find.text('Need leave for a specific shift?'));
+    await tester.ensureVisible(find.text('Request shift leave'));
+    await tester.tap(find.text('Request shift leave'));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Request shift leave'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('Request shift leave')),
+      findsOneWidget,
+    );
     expect(find.text('Not feeling well'), findsOneWidget);
     expect(find.text('Family matter'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -2842,15 +2848,54 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Completion'), findsOneWidget);
-    expect(find.text('100%'), findsWidgets);
-    expect(find.text('50%'), findsWidgets); // 1 of 2 on-time
     expect(find.text('Shift Heatmap'), findsOneWidget);
-    expect(find.text('Brighter = more attended'), findsOneWidget);
-    expect(find.text('Arrival & Completion'), findsOneWidget);
     expect(find.text('By Shift'), findsOneWidget);
     expect(find.text('Shift Log'), findsOneWidget);
-    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('Attendance Overview'), findsNothing);
+    expect(find.text('Completion'), findsNothing);
+    expect(find.text('On-Time'), findsNothing);
+    expect(find.text('Arrival & Completion'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AttendanceAnalyticsPanel Daily Timeline is horizontally scrollable across 30 days',
+      (WidgetTester tester) async {
+    final today = DateTime(2026, 12, 30);
+    final records = List.generate(
+      30,
+      (i) => TeacherAttendanceRecord(
+        id: 'h-$i',
+        teacherId: 't-1',
+        teacherName: 'Tariq',
+        teacherIssuedId: 'T-1001',
+        date: today.subtract(Duration(days: i)),
+        status: i % 3 == 0 ? AttendanceStatus.absent : AttendanceStatus.present,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              child: AttendanceAnalyticsPanel(
+                records: records,
+                windowDays: 30,
+                onWindowChanged: (_) {},
+                isDarkMode: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final hScrollFinder = find.byKey(const ValueKey('attendance-overview-hscroll'));
+    expect(hScrollFinder, findsOneWidget);
+    final scrollWidget = tester.widget<SingleChildScrollView>(hScrollFinder);
+    expect(scrollWidget.scrollDirection, Axis.horizontal);
     expect(tester.takeException(), isNull);
   });
 

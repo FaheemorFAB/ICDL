@@ -1,11 +1,11 @@
 export const DEFAULT_APP_RELEASE = {
-  latest_version: '1.1.1',
-  latest_build: 3,
+  latest_version: '1.1.2',
+  latest_build: 4,
   min_required_build: 1,
-  announcement_key: 'app_update_v1_1_1_b3',
-  title: 'ICDL Update Ready (v1.1.1)',
+  announcement_key: 'app_update_v1_1_2_b4',
+  title: 'ICDL Update Ready (v1.1.2)',
   message:
-    'Shift attendance heatmap, whole-number shift filters, and push reliability upgrades are live.',
+    'Shift heatmap performance view, scrollable Admin overview, and minimal UI ready.',
   apk_url: 'https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk',
   broadcast_active: true,
 };
