@@ -578,7 +578,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
     bool isSaving = false;
 
     showModalBottomSheet(
@@ -794,7 +794,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
 
     bool isSaving = false;
     bool obscurePw = false;
@@ -1124,7 +1124,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
 
     showModalBottomSheet(
       context: context,
@@ -1245,7 +1245,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final isDark = widget.isDarkMode;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
     final host = Uri.base.host.toLowerCase();
     final portalUrl = (kIsWeb && host.isNotEmpty && host != 'localhost' && host != '127.0.0.1')
         ? Uri.base.origin
@@ -1325,7 +1325,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final isDark = widget.isDarkMode;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
     bool obscure = false;
 
     showDialog(
@@ -1501,7 +1501,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
 
     showModalBottomSheet(
       context: context,
@@ -1758,7 +1758,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
     final softBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
 
     const quickTimes = [
@@ -2088,7 +2088,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
 
     String query = '';
     final showSearchBox = enableSearch || options.length > 5;
@@ -2342,7 +2342,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
 
     final rows = _shiftPresets.map((p) {
       return _ShiftEditorRow(
@@ -2715,7 +2715,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
     final softBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
 
     String selectedTeacherId = editEntry?.teacherId ?? (_teachers.isNotEmpty ? _teachers.first.id : '');
@@ -3392,7 +3392,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-    final brandColor = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
 
     final moreItems = [
       (1, _sections[1]),
@@ -3576,11 +3576,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 tooltip: 'Export Attendance (.xls)',
                 onPressed: _openExportExcelSheet,
               ),
-              IconButton(
-                icon: Icon(Icons.refresh_rounded, size: 21, color: textDark),
-                tooltip: 'Refresh Data',
-                onPressed: _loadAllData,
-              ),
+              if (constraints.maxWidth >= 380)
+                IconButton(
+                  icon: Icon(Icons.refresh_rounded, size: 21, color: textDark),
+                  tooltip: 'Refresh Data',
+                  onPressed: _loadAllData,
+                ),
               IconButton(
                 icon: Icon(Icons.logout_rounded, size: 20, color: textSub),
                 tooltip: 'Log Out',
@@ -6277,7 +6278,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brand = EditorialTokens.primary(isDark);
 
     showModalBottomSheet(
       context: context,

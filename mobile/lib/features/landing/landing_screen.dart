@@ -238,9 +238,9 @@ class _LandingScreenState extends State<LandingScreen> {
                         Container(
                           padding: EdgeInsets.fromLTRB(
                             hPad,
-                            isDesktop ? 92 : (isTablet ? 64 : 46),
+                            isDesktop ? 88 : (isTablet ? 52 : 28),
                             hPad,
-                            isDesktop ? 96 : (isTablet ? 68 : 50),
+                            isDesktop ? 92 : (isTablet ? 56 : 32),
                           ),
                           decoration: BoxDecoration(
                             border: Border(bottom: BorderSide(color: border)),
@@ -269,7 +269,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     key: _capabilitiesKey,
                     padding: EdgeInsets.symmetric(
                       horizontal: hPad,
-                      vertical: isDesktop ? 64 : 40,
+                      vertical: isDesktop ? 56 : 28,
                     ),
                     decoration: BoxDecoration(
                       color: surface,
@@ -284,13 +284,13 @@ class _LandingScreenState extends State<LandingScreen> {
                             Text(
                               'Core Workflows',
                               style: EditorialTokens.serifDisplay(
-                                fontSize: isDesktop ? 28 : 22,
+                                fontSize: isDesktop ? 28 : 21,
                                 color: textDark,
                                 letterSpacing: -0.3,
                                 height: 1.15,
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            SizedBox(height: isDesktop ? 24 : 16),
                             isDesktop
                                 ? IntrinsicHeight(
                                     child: Row(
@@ -300,7 +300,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                           child: _buildCapabilityColumn(
                                             title: 'Campus GPS Check-In',
                                             body:
-                                                'Verify presence within campus coordinates during each assigned class shift.',
+                                                'Verify campus presence for each assigned shift.',
                                             icon: Icons.my_location_outlined,
                                             brand: brand,
                                             textDark: textDark,
@@ -312,7 +312,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                           child: _buildCapabilityColumn(
                                             title: 'Shift Leave & Reminders',
                                             body:
-                                                'Submit per-shift leave requests and receive class reminders even when the app is closed.',
+                                                'Per-shift leaves and closed-app class alerts.',
                                             icon: Icons.notifications_active_outlined,
                                             brand: brand,
                                             textDark: textDark,
@@ -324,7 +324,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                           child: _buildCapabilityColumn(
                                             title: 'Excel (.xls) Reports',
                                             body:
-                                                'Download formatted faculty attendance workbooks directly from Web or Android.',
+                                                'Export formatted faculty attendance sheets anytime.',
                                             icon: Icons.table_chart_outlined,
                                             brand: brand,
                                             textDark: textDark,
@@ -340,27 +340,27 @@ class _LandingScreenState extends State<LandingScreen> {
                                       _buildCapabilityColumn(
                                         title: 'Campus GPS Check-In',
                                         body:
-                                            'Verify presence within campus coordinates during each assigned class shift.',
+                                            'Verify campus presence for each assigned shift.',
                                         icon: Icons.my_location_outlined,
                                         brand: brand,
                                         textDark: textDark,
                                         textSub: textSub,
                                       ),
-                                      Divider(height: 32, color: border),
+                                      Divider(height: 24, color: border),
                                       _buildCapabilityColumn(
                                         title: 'Shift Leave & Reminders',
                                         body:
-                                            'Submit per-shift leave requests and receive class reminders even when the app is closed.',
+                                            'Per-shift leaves and closed-app class alerts.',
                                         icon: Icons.notifications_active_outlined,
                                         brand: brand,
                                         textDark: textDark,
                                         textSub: textSub,
                                       ),
-                                      Divider(height: 32, color: border),
+                                      Divider(height: 24, color: border),
                                       _buildCapabilityColumn(
                                         title: 'Excel (.xls) Reports',
                                         body:
-                                            'Download formatted faculty attendance workbooks directly from Web or Android.',
+                                            'Export formatted faculty attendance sheets anytime.',
                                         icon: Icons.table_chart_outlined,
                                         brand: brand,
                                         textDark: textDark,
@@ -378,7 +378,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     key: _downloadsKey,
                     padding: EdgeInsets.symmetric(
                       horizontal: hPad,
-                      vertical: isDesktop ? 68 : 44,
+                      vertical: isDesktop ? 60 : 28,
                     ),
                     color: bg,
                     child: Center(
@@ -388,14 +388,14 @@ class _LandingScreenState extends State<LandingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Install on Your Device',
+                              'Install App',
                               style: EditorialTokens.serifDisplay(
-                                fontSize: isDesktop ? 30 : 24,
+                                fontSize: isDesktop ? 28 : 21,
                                 color: textDark,
                                 letterSpacing: -0.35,
                               ),
                             ),
-                            const SizedBox(height: 28),
+                            SizedBox(height: isDesktop ? 24 : 16),
                             isDesktop
                                 ? IntrinsicHeight(
                                     child: Row(
@@ -404,10 +404,10 @@ class _LandingScreenState extends State<LandingScreen> {
                                         Expanded(
                                           child: _buildDistributionCard(
                                             icon: Icons.android_rounded,
-                                            tag: 'NATIVE APK · ANDROID 7+',
+                                            tag: 'ANDROID 7+',
                                             title: 'Download for Android',
                                             body:
-                                                'Install ICDL v1.apk for native background alarms, Huawei/Honor setup support, and 10m GPS shift check-in.',
+                                                'Native APK with closed-app alerts and 10m GPS check-in.',
                                             buttonLabel: 'Download APK',
                                             isPrimary: true,
                                             brand: brand,
@@ -422,10 +422,10 @@ class _LandingScreenState extends State<LandingScreen> {
                                         Expanded(
                                           child: _buildDistributionCard(
                                             icon: Icons.apple_rounded,
-                                            tag: 'SAFARI PWA · IOS 16.4+',
+                                            tag: 'IOS 16.4+ PWA',
                                             title: 'Web App for iOS',
                                             body:
-                                                'Add ICDL directly to your iPhone or iPad Home Screen for full-screen launch and Safari Web Push class reminders.',
+                                                'Add to Home Screen in Safari for push reminders.',
                                             buttonLabel: 'iOS Web App Guide',
                                             isPrimary: false,
                                             brand: brand,
@@ -444,12 +444,13 @@ class _LandingScreenState extends State<LandingScreen> {
                                     children: [
                                       _buildDistributionCard(
                                         icon: Icons.android_rounded,
-                                        tag: 'NATIVE APK · ANDROID 7+',
+                                        tag: 'ANDROID 7+',
                                         title: 'Download for Android',
                                         body:
-                                            'Install ICDL v1.apk for native background alarms, Huawei/Honor setup support, and 10m GPS shift check-in.',
+                                            'Native APK with closed-app alerts and 10m GPS check-in.',
                                         buttonLabel: 'Download APK',
                                         isPrimary: true,
+                                        isCompact: true,
                                         brand: brand,
                                         surface: surface,
                                         border: border,
@@ -457,15 +458,16 @@ class _LandingScreenState extends State<LandingScreen> {
                                         textSub: textSub,
                                         onPressed: () => _handleAndroidDownload(context),
                                       ),
-                                      const SizedBox(height: 16),
+                                      const SizedBox(height: 12),
                                       _buildDistributionCard(
                                         icon: Icons.apple_rounded,
-                                        tag: 'SAFARI PWA · IOS 16.4+',
+                                        tag: 'IOS 16.4+ PWA',
                                         title: 'Web App for iOS',
                                         body:
-                                            'Add ICDL directly to your iPhone or iPad Home Screen for full-screen launch and Safari Web Push class reminders.',
+                                            'Add to Home Screen in Safari for push reminders.',
                                         buttonLabel: 'iOS Web App Guide',
                                         isPrimary: false,
+                                        isCompact: true,
                                         brand: brand,
                                         surface: surface,
                                         border: border,
@@ -561,48 +563,48 @@ class _LandingScreenState extends State<LandingScreen> {
             style: TextStyle(
               fontFamily: 'Amiri',
               fontFamilyFallback: const ['NotoNaskhArabic', 'serif'],
-              fontSize: isDesktop ? 30 : 24,
+              fontSize: isDesktop ? 30 : 21,
               fontWeight: FontWeight.w700,
               color: gold,
-              height: 1.55,
+              height: 1.5,
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: isDesktop ? 12 : 8),
         _buildOrnamentDivider(gold: gold, border: border),
-        const SizedBox(height: 22),
+        SizedBox(height: isDesktop ? 22 : 14),
         EditorialEntrance(
           index: 1,
           child: Text(
             'Faculty Attendance &\nAcademic Oversight',
             textAlign: TextAlign.center,
             style: EditorialTokens.serifDisplay(
-              fontSize: isDesktop ? 50 : (isTablet ? 40 : 32),
+              fontSize: isDesktop ? 50 : (isTablet ? 38 : 27),
               color: textDark,
               letterSpacing: -0.6,
               height: 1.1,
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: isDesktop ? 16 : 10),
         EditorialEntrance(
           index: 2,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: Text(
-              'Verified campus check-ins across daily shifts, closed-app class reminders, and consolidated Excel attendance reports.',
+              'Verified GPS shift check-ins, closed-app alerts, and Excel attendance reports.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: isDesktop ? 16 : 14.5,
-                height: 1.55,
+                fontSize: isDesktop ? 16 : 13.5,
+                height: 1.5,
                 color: textSub,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: isDesktop ? 22 : 14),
         _buildOrnamentDivider(gold: gold, border: border),
-        const SizedBox(height: 28),
+        SizedBox(height: isDesktop ? 28 : 18),
         EditorialEntrance(
           index: 3,
           child: Wrap(
@@ -734,6 +736,7 @@ class _LandingScreenState extends State<LandingScreen> {
     required String body,
     required String buttonLabel,
     required bool isPrimary,
+    bool isCompact = false,
     required Color brand,
     required Color surface,
     required Color border,
@@ -742,7 +745,7 @@ class _LandingScreenState extends State<LandingScreen> {
     required VoidCallback onPressed,
   }) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(isCompact ? 16 : 24),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(6),
@@ -753,41 +756,41 @@ class _LandingScreenState extends State<LandingScreen> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: isPrimary ? brand : textDark),
-              const SizedBox(width: 10),
+              Icon(icon, size: 19, color: isPrimary ? brand : textDark),
+              const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   tag,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
+                    letterSpacing: 0.9,
                     color: textSub,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: isCompact ? 10 : 14),
           Text(
             title,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: isCompact ? 17.5 : 20,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
               color: textDark,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             body,
-            style: TextStyle(fontSize: 14, height: 1.55, color: textSub),
+            style: TextStyle(fontSize: isCompact ? 13 : 14, height: 1.45, color: textSub),
           ),
-          const SizedBox(height: 22),
+          SizedBox(height: isCompact ? 14 : 22),
           SizedBox(
-            height: 44,
+            height: isCompact ? 40 : 44,
             child: isPrimary
                 ? ElevatedButton.icon(
                     onPressed: onPressed,

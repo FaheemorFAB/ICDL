@@ -1040,7 +1040,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final isDark = widget.isDarkMode;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final btnColor = confirmColor ?? (isDark ? AppColors.emerald : AppColors.emeraldDark);
+    final btnColor = confirmColor ?? EditorialTokens.primary(isDark);
+    final btnFg = confirmColor != null ? Colors.white : EditorialTokens.ctaFg(isDark);
 
     final ok = await showDialog<bool>(
       context: context,
@@ -1055,7 +1056,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: btnColor, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: btnColor, foregroundColor: btnFg),
             child: Text(confirmLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
@@ -1465,7 +1466,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-    final brandColor = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brandColor = EditorialTokens.primary(isDark);
     final drawerBg = EditorialTokens.surface(isDark);
 
     return LayoutBuilder(
@@ -2018,16 +2019,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           child: _buildThisWeekSection(isDark, textDark, textMuted),
         ),
         if (showWeekPreview) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           EditorialEntrance(
             index: 4,
             child: _buildTodaysClassesPreview(isDark, textDark, textSub, textMuted),
-          ),
-        ] else ...[
-          const SizedBox(height: 10),
-          Text(
-            'Tap any weekday above to preview its scheduled shifts.',
-            style: TextStyle(fontSize: 12.5, color: textMuted),
           ),
         ],
       ],
@@ -2040,7 +2035,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           index: 0,
           child: _buildCompactProfileHeader(isDark, textDark, textSub, textMuted),
         ),
-        const SizedBox(height: 20),
+        SizedBox(height: isDesktop ? 20 : 12),
         if (isDesktop)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2052,7 +2047,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           )
         else ...[
           primaryColumn,
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           secondaryColumn,
         ],
       ],
@@ -2122,15 +2117,15 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackAction = constraints.maxWidth < 330;
         final actionButton = ElevatedButton(
           onPressed: _isActivatingPushAlerts ? null : _handleEnableClosedAppAlerts,
           style: ElevatedButton.styleFrom(
             backgroundColor: brand,
             foregroundColor: ctaFg,
             elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
           child: Text(
@@ -2139,68 +2134,32 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           ),
         );
 
-        return Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          decoration: BoxDecoration(
-            color: softBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: border),
-          ),
-          child: stackAction
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(iconData, color: iconCol, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textDark),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitle,
-                                style: TextStyle(fontSize: 11.5, height: 1.3, color: textSub),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Align(alignment: Alignment.centerRight, child: actionButton),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Icon(iconData, color: iconCol, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textDark),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: TextStyle(fontSize: 11.5, height: 1.3, color: textSub),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    actionButton,
-                  ],
+        return Tooltip(
+          message: subtitle,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: softBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: border),
+            ),
+            child: Row(
+              children: [
+                Icon(iconData, color: iconCol, size: 18),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textDark),
+                  ),
                 ),
+                const SizedBox(width: 8),
+                actionButton,
+              ],
+            ),
+          ),
         );
       },
     );
@@ -2240,10 +2199,14 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   ) {
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
-    final greenFill = isDark ? const Color(0xFF059669) : const Color(0xFF0F5047);
+    final brand = EditorialTokens.primary(isDark);
+    final greenFill = isDark ? const Color(0xFF059669) : const Color(0xFF047857);
     final redFill = isDark ? const Color(0xFFDC2626) : const Color(0xFFC62828);
     final amber = isDark ? AppColors.leaveDark : AppColors.leave;
+    final isMobileWidth = MediaQuery.sizeOf(context).width < 600;
+    final double outerRing = isMobileWidth ? 156 : 184;
+    final double midRing = isMobileWidth ? 144 : 170;
+    final double innerCircle = isMobileWidth ? 130 : 154;
 
     final selected = activeSlot ?? evals.first;
     final presentCount = evals.where((e) => e.phase == ClassShiftPhase.present).length;
@@ -2304,7 +2267,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         // HERO CIRCULAR SHIFT ATTENDANCE CARD (RED UNTIL MARKED -> GREEN)
         // -------------------------------------------------------------------
         Container(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+          padding: isMobileWidth
+              ? const EdgeInsets.fromLTRB(14, 15, 14, 12)
+              : const EdgeInsets.fromLTRB(20, 20, 20, 18),
           decoration: BoxDecoration(
             color: cardBg,
             borderRadius: BorderRadius.circular(8),
@@ -2316,22 +2281,24 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               Text(
                 selectedHeader,
                 textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.3,
+                  letterSpacing: 0.2,
                   color: ringColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 selected.entry.subjectName,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: EditorialTokens.serifDisplay(
-                  fontSize: 22,
+                  fontSize: isMobileWidth ? 18.5 : 21,
                   color: textDark,
                 ),
               ),
@@ -2339,9 +2306,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               Text(
                 selected.entry.room,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: textMuted),
+                style: TextStyle(fontSize: 12, color: textMuted),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: isMobileWidth ? 14 : 18),
 
               // Concentric Circular Check-In Button
               Semantics(
@@ -2355,8 +2322,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                     duration: _reducedMotion
                         ? Duration.zero
                         : const Duration(milliseconds: 260),
-                    width: 196,
-                    height: 196,
+                    width: outerRing,
+                    height: outerRing,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -2369,19 +2336,19 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       duration: _reducedMotion
                           ? Duration.zero
                           : const Duration(milliseconds: 260),
-                      width: 180,
-                      height: 180,
+                      width: midRing,
+                      height: midRing,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: ringColor, width: 3.0),
+                        border: Border.all(color: ringColor, width: 2.5),
                       ),
                       child: AnimatedContainer(
                         duration: _reducedMotion
                             ? Duration.zero
                             : const Duration(milliseconds: 260),
-                        width: 162,
-                        height: 162,
+                        width: innerCircle,
+                        height: innerCircle,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
@@ -2391,69 +2358,69 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                         ),
                         child: heroIsBusy
                             ? const SizedBox(
-                                width: 30,
-                                height: 30,
+                                width: 28,
+                                height: 28,
                                 child: CircularProgressIndicator(
-                                  strokeWidth: 2.8,
+                                  strokeWidth: 2.6,
                                   color: Colors.white,
                                 ),
                               )
                             : Padding(
-                                padding: const EdgeInsets.all(14),
+                                padding: const EdgeInsets.all(10),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (heroIsPresent) ...[
-                                      const Icon(Icons.check_rounded, size: 38, color: Colors.white),
-                                      const SizedBox(height: 4),
-                                      const Text(
+                                      Icon(Icons.check_rounded, size: isMobileWidth ? 32 : 36, color: Colors.white),
+                                      const SizedBox(height: 3),
+                                      Text(
                                         'Present',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          fontSize: 17,
+                                          fontSize: isMobileWidth ? 15.5 : 17,
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 1),
                                       Text(
                                         selected.inLabel,
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          fontSize: 12.5,
+                                          fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white.withValues(alpha: 0.9),
                                           fontFeatures: const [FontFeature.tabularFigures()],
                                         ),
                                       ),
                                     ] else if (heroIsLeave) ...[
-                                      const Icon(Icons.event_busy_outlined, size: 30, color: Colors.white),
-                                      const SizedBox(height: 6),
+                                      const Icon(Icons.event_busy_outlined, size: 26, color: Colors.white),
+                                      const SizedBox(height: 4),
                                       Text(
                                         selected.badgeLabel,
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
-                                          fontSize: 16,
+                                          fontSize: 14.5,
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,
                                         ),
                                       ),
                                     ] else if (heroCanTap) ...[
-                                      const Text(
+                                      Text(
                                         'Tap to\ncheck in',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          fontSize: 19,
-                                          height: 1.2,
+                                          fontSize: isMobileWidth ? 16 : 18.5,
+                                          height: 1.18,
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,
                                         ),
                                       ),
-                                      const SizedBox(height: 6),
+                                      const SizedBox(height: 4),
                                       Text(
                                         '10m GPS',
                                         style: TextStyle(
-                                          fontSize: 11.5,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white.withValues(alpha: 0.85),
                                         ),
@@ -2464,18 +2431,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                             ? 'Not Open'
                                             : selected.badgeLabel,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 16,
+                                        style: TextStyle(
+                                          fontSize: isMobileWidth ? 14.5 : 16,
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 3),
                                       Text(
                                         selected.inLabel,
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
                                           color: Colors.white.withValues(alpha: 0.88),
                                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -2490,23 +2457,25 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               TextButton(
                 onPressed: () => _openShiftDetailSheet(selected.entry, slot: selected, isForToday: true),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                 ),
                 child: Text(
                   'Shift details',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textMuted),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textMuted),
                 ),
               ),
             ],
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         // -------------------------------------------------------------------
         // ALL SHIFTS FOR TODAY — FIXED-HEIGHT CARDS WITH RED -> GREEN CIRCLE
@@ -2545,7 +2514,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       duration: _reducedMotion
                           ? Duration.zero
                           : const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: isTargeted
                             ? brand.withValues(alpha: isDark ? 0.10 : 0.05)
@@ -2567,7 +2536,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 14.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: textDark,
                                   ),
@@ -2580,7 +2549,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 11.5,
                                     color: textSub,
                                     fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
@@ -2597,8 +2566,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                   }
                                 : () => setState(() => _selectedClassEntryId = slot.entry.id),
                             child: Container(
-                              width: 36,
-                              height: 36,
+                              width: 32,
+                              height: 32,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -2606,8 +2575,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                               ),
                               child: isBusy
                                   ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
+                                      width: 14,
+                                      height: 14,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
                                         color: Colors.white,
@@ -2619,7 +2588,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                           : (isLeave
                                               ? Icons.event_busy_outlined
                                               : Icons.touch_app_rounded),
-                                      size: 18,
+                                      size: 16,
                                       color: Colors.white,
                                     ),
                             ),
@@ -2660,16 +2629,16 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final nameFontSize = constraints.maxWidth < 350
-            ? 27.0
-            : (constraints.maxWidth < 410 ? 31.0 : 35.0);
+        final nameFontSize = constraints.maxWidth < 360
+            ? 20.0
+            : (constraints.maxWidth < 600 ? 22.0 : 28.0);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
+              spacing: 5,
               runSpacing: 2,
               children: [
                 Text(
@@ -2677,7 +2646,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                   style: TextStyle(
                     fontFamily: 'Amiri',
                     fontFamilyFallback: EditorialTokens.serifFallback,
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: goldCol,
                   ),
@@ -2685,27 +2654,29 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 Text(
                   '· $dateStr · $hijriStr',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w500,
                     color: textMuted,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 3),
             Text(
               _currentTeacher.fullName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: EditorialTokens.serifDisplay(
                 fontSize: nameFontSize,
-                height: 1.08,
+                height: 1.12,
                 color: textDark,
-                letterSpacing: -0.4,
+                letterSpacing: -0.35,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             Wrap(
-              spacing: 8,
-              runSpacing: 6,
+              spacing: 7,
+              runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 EditorialRoleBadge(
@@ -2715,7 +2686,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 Text(
                   metaLine,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                     color: textMuted,
                   ),
@@ -2886,7 +2857,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   Widget _buildLeaveTriggerButton(bool isDark, Color textDark, Color textMuted) {
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final brand = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
+    final brand = EditorialTokens.primary(isDark);
 
     return EditorialPressScale(
       onTap: _isSubmittingLeave ? null : _openLeaveSheet,
@@ -3077,9 +3048,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   Widget _buildTodaysClassesPreview(bool isDark, Color textDark, Color textSub, Color textMuted) {
-    final cardBg = isDark ? const Color(0xFF141E19) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF22332F) : const Color(0xFFDDE3DE);
-    final brandColor = isDark ? const Color(0xFF2EC28F) : const Color(0xFF0F6B55);
+    final cardBg = EditorialTokens.surface(isDark);
+    final cardBorder = EditorialTokens.border(isDark);
+    final brandColor = EditorialTokens.primary(isDark);
     final selectedWeekday = _activeSelectedWeekDay;
     final isViewingToday = selectedWeekday == _clockNow.weekday;
     final classes = _classesForWeekday(selectedWeekday);
@@ -4437,7 +4408,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brand = EditorialTokens.primary(isDark);
 
     showModalBottomSheet(
       context: context,
@@ -4707,7 +4678,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brand = EditorialTokens.primary(isDark);
     final ctaFg = EditorialTokens.ctaFg(isDark);
 
     showDialog(
@@ -4760,7 +4731,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brand = EditorialTokens.primary(isDark);
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final ctaFg = EditorialTokens.ctaFg(isDark);
 
@@ -4949,7 +4920,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
-    final brand = isDark ? AppColors.emeraldLight : AppColors.emeraldDark;
+    final brand = EditorialTokens.primary(isDark);
 
     Widget stepRow(String n, IconData icon, String text) {
       return Padding(
