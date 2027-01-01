@@ -3165,4 +3165,16 @@ void main() {
     expect(forced.hasUpdate, isTrue);
     expect(forced.isMandatory, isTrue);
   });
+
+  test('SupabaseService.syntheticOverrideTimestampUtc satisfies NOT NULL while staying hidden in UI', () {
+    final iso = SupabaseService.syntheticOverrideTimestampUtc(DateTime(2027, 1, 1));
+    expect(iso, isNotEmpty);
+    final parsed = CampusTime.parseServerTimestamp(iso);
+    expect(parsed, isNotNull);
+    expect(parsed!.year, 2027);
+    expect(parsed.month, 1);
+    expect(parsed.day, 1);
+    expect(parsed.hour, 0);
+    expect(CampusTime.isPlausibleOverrideClock(parsed, isAdminOverride: true), isFalse);
+  });
 }

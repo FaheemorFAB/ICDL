@@ -1662,6 +1662,15 @@ class SupabaseService {
     return true;
   }
 
+  /// Generates a non-null UTC ISO timestamp corresponding to 00:00 AM IST on [date]
+  /// so PostgreSQL `check_in_time NOT NULL` constraints succeed on admin overrides
+  /// while [CampusTime.isPlausibleOverrideClock] keeps synthetic times hidden.
+  static String syntheticOverrideTimestampUtc(DateTime date) {
+    final midnightIstUtc =
+        DateTime.utc(date.year, date.month, date.day).subtract(CampusTime.istOffset);
+    return midnightIstUtc.toIso8601String();
+  }
+
   Future<void> adminOverrideAttendance({
     required String teacherId,
     required DateTime date,
@@ -1697,6 +1706,10 @@ class SupabaseService {
     }
 
     final nowIso = CampusTime.utcIsoNow();
+    final checkInIso = (newStatus == AttendanceStatus.present && existingCheckInIso != null)
+        ? existingCheckInIso
+        : syntheticOverrideTimestampUtc(date);
+
     final basePayload = {
       'teacher_id': teacherId,
       'campus_id': campus.id,
@@ -1704,9 +1717,9 @@ class SupabaseService {
       'status': newStatus.code,
       'remarks': 'Admin Override: $cleanReason',
       'leave_reason': newStatus == AttendanceStatus.leave ? cleanReason : null,
-      // Preserve an existing real check-in when marking Present; never stamp an
-      // artificial midnight/1 AM clock time for overrides or non-present states.
-      'check_in_time': newStatus == AttendanceStatus.present ? existingCheckInIso : null,
+      // Always provide a non-null timestamptz to satisfy NOT NULL schema constraint;
+      // synthetic 00:00 IST timestamps remain hidden by CampusTime.isPlausibleOverrideClock.
+      'check_in_time': checkInIso,
     };
 
     try {

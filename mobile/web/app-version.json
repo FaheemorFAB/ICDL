@@ -1,11 +1,11 @@
 {
-  "latest_version": "1.1.2",
-  "latest_build": 4,
+  "latest_version": "1.1.3",
+  "latest_build": 5,
   "min_required_build": 1,
-  "announcement_key": "app_update_v1_1_2_b4",
-  "title": "ICDL Update Ready (v1.1.2)",
-  "message": "Shift heatmap performance view, scrollable Admin overview, and minimal UI ready.",
+  "announcement_key": "app_update_v1_1_3_b5",
+  "title": "ICDL Update Ready (v1.1.3)",
+  "message": "Fixed attendance override database error along with performance heatmap & clean UI.",
   "apk_url": "https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk",
   "broadcast_active": true,
-  "published_at": "2027-01-01T11:45:00Z"
+  "published_at": "2027-01-01T13:05:00Z"
 }
