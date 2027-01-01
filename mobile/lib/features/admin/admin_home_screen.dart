@@ -1559,19 +1559,23 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         return Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: OutlinedButton(
+                            child: ElevatedButton(
                               onPressed: () => setSheetState(() => targetStatus = s),
-                              style: OutlinedButton.styleFrom(
+                              style: ElevatedButton.styleFrom(
+                                elevation: 0,
+                                shadowColor: Colors.transparent,
                                 padding: const EdgeInsets.symmetric(vertical: 11),
-                                backgroundColor: isSel ? s.color.withValues(alpha: 0.15) : null,
-                                side: BorderSide(color: isSel ? s.color : border, width: isSel ? 2 : 1),
+                                backgroundColor: isSel
+                                    ? s.color.withValues(alpha: isDark ? 0.20 : 0.12)
+                                    : EditorialTokens.surfaceMuted(isDark),
+                                foregroundColor: textDark,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               child: Text(
                                 s.label,
                                 style: TextStyle(
-                                  color: isSel ? s.color : textDark,
-                                  fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                  color: textDark,
+                                  fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                                   fontSize: 13,
                                 ),
                               ),
@@ -2085,7 +2089,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
-    final softBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
 
     String query = '';
     final showSearchBox = enableSearch || options.length > 5;
@@ -2198,11 +2201,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                           constraints: const BoxConstraints(minHeight: 52),
                                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                           decoration: BoxDecoration(
-                                            color: isSelected ? softBg : mutedBg,
+                                            color: isSelected ? mutedBg : Colors.transparent,
                                             borderRadius: BorderRadius.circular(8),
                                             border: Border.all(
-                                              color: isSelected ? brandColor : border,
-                                              width: isSelected ? 1.5 : 1.0,
+                                              color: isSelected
+                                                  ? brandColor.withValues(alpha: 0.34)
+                                                  : border,
+                                              width: 1.0,
                                             ),
                                           ),
                                           child: Row(
@@ -2217,7 +2222,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                                       style: TextStyle(
                                                         fontSize: 14,
                                                         fontWeight: FontWeight.w700,
-                                                        color: isSelected ? brandColor : textDark,
+                                                        color: textDark,
                                                       ),
                                                     ),
                                                     if (opt.subtitle != null && opt.subtitle!.isNotEmpty) ...[
@@ -2338,7 +2343,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final textDark = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final brandColor = isDark ? AppColors.darkPrimary : AppColors.emeraldDark;
-    final softBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
 
     final rows = _shiftPresets.map((p) {
       return _ShiftEditorRow(
@@ -2596,7 +2600,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     },
                                   ),
                                 ],
-                                OutlinedButton.icon(
+                                ElevatedButton.icon(
                                   onPressed: isSaving
                                       ? null
                                       : () => setSheetState(() {
@@ -2619,10 +2623,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                           }),
                                   icon: const Icon(Icons.add_rounded, size: 18),
                                   label: const Text('Add Shift', style: TextStyle(fontWeight: FontWeight.w700)),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: brandColor,
-                                    backgroundColor: softBg.withValues(alpha: 0.45),
-                                    side: BorderSide(color: brandColor.withValues(alpha: 0.5)),
+                                  style: ElevatedButton.styleFrom(
+                                    elevation: 0,
+                                    shadowColor: Colors.transparent,
+                                    foregroundColor: textDark,
+                                    backgroundColor: mutedBg,
                                     padding: const EdgeInsets.symmetric(vertical: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                   ),
@@ -2833,11 +2838,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                                 decoration: BoxDecoration(
-                                  color: active ? softBg : mutedBg,
+                                  color: active ? brandColor.withValues(alpha: isDark ? 0.22 : 0.12) : mutedBg,
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
-                                    color: active ? brandColor : border,
-                                    width: 1.2,
+                                    color: active ? brandColor.withValues(alpha: 0.36) : border,
+                                    width: 1.0,
                                   ),
                                 ),
                                 child: Text(
@@ -2845,7 +2850,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    color: active ? brandColor : textDark,
+                                    color: textDark,
                                   ),
                                 ),
                               ),
@@ -2952,16 +2957,22 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                         height: 40,
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
-                                          color: isSel ? brandColor : mutedBg,
+                                          color: isSel
+                                              ? brandColor.withValues(alpha: isDark ? 0.22 : 0.13)
+                                              : mutedBg,
                                           borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: isSel ? brandColor : border),
+                                          border: Border.all(
+                                            color: isSel
+                                                ? brandColor.withValues(alpha: 0.38)
+                                                : border,
+                                          ),
                                         ),
                                         child: Text(
                                           weekdayLabels[idx],
                                           style: TextStyle(
                                             fontSize: 13,
-                                            fontWeight: FontWeight.w800,
-                                            color: isSel ? Colors.white : textDark,
+                                            fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
+                                            color: textDark,
                                           ),
                                         ),
                                       ),
@@ -2993,11 +3004,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: active ? softBg : Colors.transparent,
+                                      color: active ? brandColor.withValues(alpha: isDark ? 0.20 : 0.12) : mutedBg,
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                        color: active ? brandColor : border,
-                                        width: 1.2,
+                                        color: active ? brandColor.withValues(alpha: 0.36) : border,
+                                        width: 1.0,
                                       ),
                                     ),
                                     child: Text(
@@ -3007,7 +3018,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
-                                        color: active ? brandColor : textSub,
+                                        color: active ? textDark : textSub,
                                       ),
                                     ),
                                   ),
@@ -3706,16 +3717,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: sel
-                            ? (isDark ? const Color(0xFF1B3A32) : EditorialTokens.bg(isDark))
+                            ? (isDark ? Colors.white.withValues(alpha: 0.07) : textDark.withValues(alpha: 0.05))
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(6),
-                        border: sel
-                            ? Border.all(
-                                color: isDark
-                                    ? EditorialTokens.gold(isDark).withValues(alpha: 0.38)
-                                    : border,
-                              )
-                            : Border.all(color: Colors.transparent),
                       ),
                       child: Row(
                         children: [
@@ -3740,16 +3744,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
+          ElevatedButton.icon(
             onPressed: _openExportExcelSheet,
             icon: Icon(Icons.table_chart_outlined, size: 16, color: brandColor),
             label: Text(
               'Export Excel (.xls)',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textDark),
             ),
-            style: OutlinedButton.styleFrom(
-              backgroundColor: EditorialTokens.bg(isDark),
-              side: BorderSide(color: border),
+            style: ElevatedButton.styleFrom(
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              backgroundColor: EditorialTokens.surfaceMuted(isDark),
+              foregroundColor: textDark,
               minimumSize: const Size(0, 42),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             ),
@@ -3821,9 +3827,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(6),
                         color: sel
-                            ? (isDark ? const Color(0xFF1B3A32) : EditorialTokens.bg(isDark))
+                            ? (isDark ? Colors.white.withValues(alpha: 0.07) : textDark.withValues(alpha: 0.05))
                             : Colors.transparent,
-                        border: sel ? Border.all(color: border) : null,
                       ),
                       child: Row(
                         children: [

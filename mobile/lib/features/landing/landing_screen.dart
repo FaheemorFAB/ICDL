@@ -1,5 +1,6 @@
 // landing_screen.dart — Sanctuary Emerald & Illuminated Gold Institutional Web Landing Page.
 
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -187,76 +188,37 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                   ),
 
-                  Container(
-                    padding: EdgeInsets.fromLTRB(
-                      hPad,
-                      isDesktop ? 68 : 40,
-                      hPad,
-                      isDesktop ? 76 : 44,
+                  CustomPaint(
+                    painter: _SanctuaryHeroBackdropPainter(
+                      isDark: isDark,
+                      bg: bg,
+                      primary: brand,
+                      gold: EditorialTokens.gold(isDark),
                     ),
-                    decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: border)),
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
-                        child: isDesktop
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(
-                                    flex: 7,
-                                    child: _buildHeroCopy(
-                                      isDesktop: true,
-                                      isDark: isDark,
-                                      brand: brand,
-                                      border: border,
-                                      surface: surface,
-                                      textDark: textDark,
-                                      textSub: textSub,
-                                      textMuted: textMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 56),
-                                  Expanded(
-                                    flex: 6,
-                                    child: _buildShiftScheduleOverview(
-                                      surface: surface,
-                                      mutedSurface: mutedSurface,
-                                      border: border,
-                                      brand: brand,
-                                      textDark: textDark,
-                                      textSub: textSub,
-                                      textMuted: textMuted,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _buildHeroCopy(
-                                    isDesktop: false,
-                                    isDark: isDark,
-                                    brand: brand,
-                                    border: border,
-                                    surface: surface,
-                                    textDark: textDark,
-                                    textSub: textSub,
-                                    textMuted: textMuted,
-                                  ),
-                                  const SizedBox(height: 32),
-                                  _buildShiftScheduleOverview(
-                                    surface: surface,
-                                    mutedSurface: mutedSurface,
-                                    border: border,
-                                    brand: brand,
-                                    textDark: textDark,
-                                    textSub: textSub,
-                                    textMuted: textMuted,
-                                  ),
-                                ],
-                              ),
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        isDesktop ? 88 : (isTablet ? 64 : 44),
+                        hPad,
+                        isDesktop ? 92 : (isTablet ? 68 : 48),
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: border)),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 740),
+                          child: _buildCenteredSanctuaryHero(
+                            isDesktop: isDesktop,
+                            isTablet: isTablet,
+                            isDark: isDark,
+                            brand: brand,
+                            mutedSurface: mutedSurface,
+                            border: border,
+                            textDark: textDark,
+                            textSub: textSub,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -265,7 +227,7 @@ class _LandingScreenState extends State<LandingScreen> {
                     key: _capabilitiesKey,
                     padding: EdgeInsets.symmetric(
                       horizontal: hPad,
-                      vertical: isDesktop ? 68 : 44,
+                      vertical: isDesktop ? 64 : 40,
                     ),
                     decoration: BoxDecoration(
                       color: surface,
@@ -273,20 +235,31 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
+                        constraints: const BoxConstraints(maxWidth: 1120),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            _buildShiftScheduleOverview(
+                              isDesktop: isDesktop,
+                              surface: bg,
+                              mutedSurface: mutedSurface,
+                              border: border,
+                              brand: brand,
+                              textDark: textDark,
+                              textSub: textSub,
+                              textMuted: textMuted,
+                            ),
+                            SizedBox(height: isDesktop ? 44 : 32),
                             Text(
                               'Core Workflows',
                               style: EditorialTokens.serifDisplay(
-                                fontSize: isDesktop ? 30 : 24,
+                                fontSize: isDesktop ? 28 : 22,
                                 color: textDark,
-                                letterSpacing: -0.35,
-                                height: 1.14,
+                                letterSpacing: -0.3,
+                                height: 1.15,
                               ),
                             ),
-                            const SizedBox(height: 28),
+                            const SizedBox(height: 24),
                             isDesktop
                                 ? IntrinsicHeight(
                                     child: Row(
@@ -342,7 +315,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                         textDark: textDark,
                                         textSub: textSub,
                                       ),
-                                      Divider(height: 36, color: border),
+                                      Divider(height: 32, color: border),
                                       _buildCapabilityColumn(
                                         title: 'Shift Leave & Reminders',
                                         body:
@@ -352,7 +325,7 @@ class _LandingScreenState extends State<LandingScreen> {
                                         textDark: textDark,
                                         textSub: textSub,
                                       ),
-                                      Divider(height: 36, color: border),
+                                      Divider(height: 32, color: border),
                                       _buildCapabilityColumn(
                                         title: 'Excel (.xls) Reports',
                                         body:
@@ -534,63 +507,72 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _buildHeroCopy({
+  Widget _buildCenteredSanctuaryHero({
     required bool isDesktop,
+    required bool isTablet,
     required bool isDark,
     required Color brand,
+    required Color mutedSurface,
     required Color border,
-    required Color surface,
     required Color textDark,
     required Color textSub,
-    required Color textMuted,
   }) {
+    final gold = EditorialTokens.gold(isDark);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         EditorialEntrance(
           index: 0,
           child: Text(
             'بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
             textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
             style: EditorialTokens.serifDisplay(
-              fontSize: 24,
-              color: EditorialTokens.gold(isDark),
-              height: 1.6,
+              fontSize: isDesktop ? 28 : 23,
+              color: gold,
+              height: 1.55,
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
+        _buildOrnamentDivider(gold: gold, border: border),
+        const SizedBox(height: 22),
         EditorialEntrance(
           index: 1,
           child: Text(
             'Faculty Attendance &\nAcademic Oversight',
+            textAlign: TextAlign.center,
             style: EditorialTokens.serifDisplay(
-              fontSize: isDesktop ? 48 : 34,
+              fontSize: isDesktop ? 50 : (isTablet ? 40 : 32),
               color: textDark,
               letterSpacing: -0.6,
-              height: 1.08,
+              height: 1.1,
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         EditorialEntrance(
           index: 2,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+            constraints: const BoxConstraints(maxWidth: 520),
             child: Text(
-              'Verified campus check-in and check-out per class shift, reliable closed-app reminders, and unified Excel reporting for faculty and administration.',
+              'Verified campus check-ins across daily shifts, closed-app class reminders, and consolidated Excel attendance reports.',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: isDesktop ? 16 : 15,
+                fontSize: isDesktop ? 16 : 14.5,
                 height: 1.55,
                 color: textSub,
               ),
             ),
           ),
         ),
+        const SizedBox(height: 22),
+        _buildOrnamentDivider(gold: gold, border: border),
         const SizedBox(height: 28),
         EditorialEntrance(
           index: 3,
           child: Wrap(
+            alignment: WrapAlignment.center,
             spacing: 12,
             runSpacing: 12,
             children: [
@@ -607,25 +589,27 @@ class _LandingScreenState extends State<LandingScreen> {
                     backgroundColor: brand,
                     foregroundColor: EditorialTokens.ctaFg(isDark),
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
               SizedBox(
                 height: 46,
-                child: OutlinedButton.icon(
+                child: ElevatedButton.icon(
                   onPressed: () => _scrollToSection(_capabilitiesKey),
                   icon: Icon(Icons.arrow_downward_rounded, size: 15, color: textDark),
                   label: Text(
                     'Learn More',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: textDark),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: surface,
-                    side: BorderSide(color: border),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: mutedSurface,
+                    foregroundColor: textDark,
+                    elevation: 0,
+                    shadowColor: Colors.transparent,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
@@ -636,7 +620,50 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
+  Widget _buildOrnamentDivider({required Color gold, required Color border}) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [border.withValues(alpha: 0), gold.withValues(alpha: 0.45)],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Transform.rotate(
+              angle: math.pi / 4,
+              child: Container(
+                width: 6,
+                height: 6,
+                color: gold.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [gold.withValues(alpha: 0.45), border.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildShiftScheduleOverview({
+    required bool isDesktop,
     required Color surface,
     required Color mutedSurface,
     required Color border,
@@ -651,7 +678,7 @@ class _LandingScreenState extends State<LandingScreen> {
       ('Maghrib Shift', '05:30 PM – 08:00 PM', 'Evening classes'),
     ];
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(8),
@@ -660,85 +687,125 @@ class _LandingScreenState extends State<LandingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
             children: [
-              Icon(Icons.schedule_rounded, size: 17, color: brand),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Campus Shift Schedule',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: textDark,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          for (int i = 0; i < shifts.length; i++) ...[
-            if (i > 0) Divider(height: 18, color: border),
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 10,
-                runSpacing: 4,
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        shifts[i].$1,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: textDark,
-                        ),
+                  Icon(Icons.schedule_rounded, size: 17, color: brand),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Campus Shift Schedule',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: textDark,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        shifts[i].$3,
-                        style: TextStyle(fontSize: 12, color: textMuted),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    shifts[i].$2,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: textSub,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+              Text(
+                'Library Hall · Room 1 – Room 4',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textMuted),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: mutedSurface,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
+          if (isDesktop)
+            Row(
               children: [
-                Icon(Icons.location_on_outlined, size: 16, color: brand),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Library Hall · Room 1 – Room 4',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textSub),
+                for (int i = 0; i < shifts.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: mutedSurface,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            shifts[i].$1,
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            shifts[i].$2,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: textSub,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            shifts[i].$3,
+                            style: TextStyle(fontSize: 12, color: textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int i = 0; i < shifts.length; i++) ...[
+                  if (i > 0) Divider(height: 18, color: border),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 4,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              shifts[i].$1,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: textDark,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              shifts[i].$3,
+                              style: TextStyle(fontSize: 12, color: textMuted),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          shifts[i].$2,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: textSub,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
-          ),
         ],
       ),
     );
@@ -852,15 +919,18 @@ class _LandingScreenState extends State<LandingScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                   )
-                : OutlinedButton.icon(
+                : ElevatedButton.icon(
                     onPressed: onPressed,
                     icon: Icon(Icons.open_in_new_rounded, size: 16, color: textDark),
                     label: Text(
                       buttonLabel,
                       style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: textDark),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: border),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: EditorialTokens.surfaceMuted(widget.isDarkMode),
+                      foregroundColor: textDark,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
@@ -1075,5 +1145,105 @@ class _LandingScreenState extends State<LandingScreen> {
         ),
       ],
     );
+  }
+}
+
+/// Atmospheric theme-adaptive Sanctuary Hero backdrop inspired by calm Islamic
+/// architectural chiaroscuro lighting (warm radial glow + subtle side silhouettes
+/// on wider viewports, completely legible and contrast-safe across all 7 palettes).
+class _SanctuaryHeroBackdropPainter extends CustomPainter {
+  final bool isDark;
+  final Color bg;
+  final Color primary;
+  final Color gold;
+
+  const _SanctuaryHeroBackdropPainter({
+    required this.isDark,
+    required this.bg,
+    required this.primary,
+    required this.gold,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    // Soft ambient radial warmth anchored left-of-center behind the lantern zone.
+    final glowCenter = Offset(size.width * 0.18, size.height * 0.44);
+    final glowRadius = math.max(size.width, size.height) * 0.58;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: Alignment(
+            (glowCenter.dx / math.max(size.width, 1)) * 2 - 1,
+            (glowCenter.dy / math.max(size.height, 1)) * 2 - 1,
+          ),
+          radius: glowRadius / math.max(size.width, 1),
+          colors: [
+            gold.withValues(alpha: isDark ? 0.14 : 0.08),
+            primary.withValues(alpha: isDark ? 0.06 : 0.03),
+            bg.withValues(alpha: 0),
+          ],
+          stops: const [0.0, 0.45, 1.0],
+        ).createShader(rect),
+    );
+
+    // On tablet/desktop widths, render an understated brass-line hanging lantern
+    // silhouette on the left and subtle horizontal book-edge rules on the right,
+    // keeping the center hero text unobstructed.
+    if (size.width >= 720) {
+      final lx = size.width * 0.13;
+      final linePaint = Paint()
+        ..color = gold.withValues(alpha: isDark ? 0.22 : 0.18)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2;
+
+      // Suspension chain & minimal octagonal lantern outline
+      canvas.drawLine(Offset(lx, 0), Offset(lx, size.height * 0.30), linePaint);
+      final topY = size.height * 0.30;
+      final botY = topY + 62;
+      final lanternPath = Path()
+        ..moveTo(lx, topY)
+        ..lineTo(lx - 18, topY + 14)
+        ..lineTo(lx - 14, botY - 10)
+        ..lineTo(lx, botY)
+        ..lineTo(lx + 14, botY - 10)
+        ..lineTo(lx + 18, topY + 14)
+        ..close();
+      canvas.drawPath(
+        lanternPath,
+        Paint()
+          ..color = gold.withValues(alpha: isDark ? 0.08 : 0.06)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(lanternPath, linePaint);
+
+      // Minimal soft-toned ledger lines in lower-right foreground margin
+      final rx = size.width * 0.80;
+      final by = size.height - 26;
+      final bookPaint = Paint()
+        ..color = gold.withValues(alpha: isDark ? 0.14 : 0.11)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0;
+      for (int i = 0; i < 3; i++) {
+        final w = 110.0 - i * 16.0;
+        final y = by - i * 14.0;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(rx + i * 8, y, w, 10),
+            const Radius.circular(2),
+          ),
+          bookPaint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SanctuaryHeroBackdropPainter oldDelegate) {
+    return oldDelegate.isDark != isDark ||
+        oldDelegate.bg != bg ||
+        oldDelegate.primary != primary ||
+        oldDelegate.gold != gold;
   }
 }

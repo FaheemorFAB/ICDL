@@ -1114,7 +1114,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final textDark = isDark ? const Color(0xFFE8F0EA) : const Color(0xFF14201A);
     final textMuted = isDark ? const Color(0xFF8FA196) : const Color(0xFF5D6B63);
     final amber = isDark ? const Color(0xFFE3A73F) : const Color(0xFFA86A0C);
-    final amberSoft = isDark ? const Color(0xFF2C2310) : const Color(0xFFFBF1DD);
+    final mutedBg = EditorialTokens.surfaceMuted(isDark);
 
     showModalBottomSheet(
       context: context,
@@ -1212,9 +1212,11 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                   constraints: const BoxConstraints(minHeight: 50),
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: isSel ? amberSoft : Colors.transparent,
+                                    color: isSel ? mutedBg : Colors.transparent,
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: isSel ? amber : border),
+                                    border: Border.all(
+                                      color: isSel ? amber.withValues(alpha: 0.42) : border,
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
@@ -1294,10 +1296,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                         alignment: Alignment.centerLeft,
                                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                         decoration: BoxDecoration(
-                                          color: isSel ? amberSoft : Colors.transparent,
+                                          color: isSel ? mutedBg : Colors.transparent,
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                            color: isSel ? amber : border,
+                                            color: isSel ? amber.withValues(alpha: 0.42) : border,
                                             width: 1,
                                           ),
                                         ),
@@ -1857,7 +1859,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final textDark = EditorialTokens.text(isDark);
     final textMuted = EditorialTokens.subText(isDark);
     final brand = EditorialTokens.primary(isDark);
-    final border = EditorialTokens.border(isDark);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1871,10 +1872,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
-                ? (isDark ? const Color(0xFF1B3A32) : EditorialTokens.bg(isDark))
+                ? (isDark ? Colors.white.withValues(alpha: 0.07) : textDark.withValues(alpha: 0.05))
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
-            border: isSelected ? Border.all(color: border) : null,
           ),
           child: Row(
             children: [
@@ -2937,8 +2937,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
 
   Widget _buildThisWeekSection(bool isDark, Color textDark, Color textMuted) {
     final brandColor = EditorialTokens.primary(isDark);
-    final selectedFg = EditorialTokens.ctaFg(isDark);
-    final softBg = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
     final cardBg = EditorialTokens.surface(isDark);
     final border = EditorialTokens.border(isDark);
 
@@ -2998,18 +2996,17 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 final isSelected = activeWeekday == weekdayNum;
                 final hasDayClasses = _classesForWeekday(weekdayNum).isNotEmpty;
 
+                final Color mutedTileBg = EditorialTokens.surfaceMuted(isDark);
                 final Color tileBg = isSelected
-                    ? (isToday ? brandColor : softBg)
+                    ? (isToday
+                        ? brandColor.withValues(alpha: isDark ? 0.22 : 0.13)
+                        : mutedTileBg)
                     : cardBg;
                 final Color tileBorder = isSelected
-                    ? brandColor
-                    : (isToday ? brandColor.withValues(alpha: 0.55) : border);
-                final Color topTextColor = isSelected && isToday
-                    ? selectedFg.withValues(alpha: 0.85)
-                    : (isSelected ? brandColor : textMuted);
-                final Color numTextColor = isSelected && isToday
-                    ? selectedFg
-                    : (isSelected ? brandColor : textDark);
+                    ? brandColor.withValues(alpha: 0.36)
+                    : (isToday ? brandColor.withValues(alpha: 0.28) : border);
+                final Color topTextColor = isSelected ? textDark : textMuted;
+                final Color numTextColor = textDark;
 
                 return Expanded(
                   child: Padding(
@@ -3027,7 +3024,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: tileBorder,
-                              width: isSelected ? 1.5 : 1.0,
+                              width: 1.0,
                             ),
                           ),
                           child: Column(
@@ -3056,9 +3053,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                                 height: 4,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: hasDayClasses
-                                      ? (isSelected && isToday ? selectedFg : brandColor)
-                                      : Colors.transparent,
+                                  color: hasDayClasses ? brandColor : Colors.transparent,
                                 ),
                               ),
                             ],
@@ -3375,17 +3370,19 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       children: [
                         if (isForToday && slot != null) ...[
                           Expanded(
-                            child: OutlinedButton(
+                            child: ElevatedButton(
                               onPressed: () {
                                 Navigator.pop(ctx);
                                 setState(() => _selectedClassEntryId = entry.id);
                               },
-                              style: OutlinedButton.styleFrom(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: mutedBg,
+                                foregroundColor: textDark,
+                                elevation: 0,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
-                                side: BorderSide(color: border),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                               ),
-                              child: Text('Select Shift', style: TextStyle(color: textDark, fontWeight: FontWeight.w700)),
+                              child: const Text('Select Shift', style: TextStyle(fontWeight: FontWeight.w700)),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -3395,34 +3392,38 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                               slot.record?.isLockedByAdmin != true &&
                               !_isOnLeaveToday()) ...[
                             Expanded(
-                              child: OutlinedButton(
+                              child: ElevatedButton(
                                 onPressed: () {
                                   Navigator.pop(ctx);
                                   _openLeaveSheet(initialShift: entry);
                                 },
-                                style: OutlinedButton.styleFrom(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: mutedBg,
+                                  foregroundColor: textDark,
+                                  elevation: 0,
                                   padding: const EdgeInsets.symmetric(vertical: 12),
-                                  side: BorderSide(color: border),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                 ),
-                                child: Text('Request Leave', style: TextStyle(color: textDark, fontWeight: FontWeight.w700)),
+                                child: const Text('Request Leave', style: TextStyle(fontWeight: FontWeight.w700)),
                               ),
                             ),
                             const SizedBox(width: 10),
                           ],
                         ],
                         Expanded(
-                          child: OutlinedButton(
+                          child: ElevatedButton(
                             onPressed: () {
                               Navigator.pop(ctx);
                               setState(() => _selectedTabIndex = 1);
                             },
-                            style: OutlinedButton.styleFrom(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: brand.withValues(alpha: isDark ? 0.22 : 0.12),
+                              foregroundColor: textDark,
+                              elevation: 0,
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              side: BorderSide(color: brand),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                             ),
-                            child: Text('Open Full Schedule', style: TextStyle(color: brand, fontWeight: FontWeight.w700)),
+                            child: const Text('Open Full Schedule', style: TextStyle(fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ],

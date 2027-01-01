@@ -294,6 +294,9 @@ class _IcdlAttendanceAppState extends State<IcdlAttendanceApp> {
             ),
             outlinedButtonTheme: OutlinedButtonThemeData(
               style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.lightCardMuted,
+                foregroundColor: AppColors.lightTextPrimary,
+                side: BorderSide.none,
                 minimumSize: const Size(40, 44),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
@@ -376,6 +379,9 @@ class _IcdlAttendanceAppState extends State<IcdlAttendanceApp> {
             ),
             outlinedButtonTheme: OutlinedButtonThemeData(
               style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.darkCardMuted,
+                foregroundColor: AppColors.darkTextPrimary,
+                side: BorderSide.none,
                 minimumSize: const Size(40, 44),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),

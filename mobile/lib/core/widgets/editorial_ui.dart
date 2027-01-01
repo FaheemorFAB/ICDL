@@ -297,12 +297,13 @@ class EditorialSecondaryButton extends StatelessWidget {
     final fg = foregroundColor ?? EditorialTokens.text(isDark);
     return SizedBox(
       height: 46,
-      child: OutlinedButton(
+      child: ElevatedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
+        style: ElevatedButton.styleFrom(
           foregroundColor: fg,
-          backgroundColor: EditorialTokens.surface(isDark),
-          side: BorderSide(color: EditorialTokens.border(isDark)),
+          backgroundColor: EditorialTokens.surfaceMuted(isDark),
+          elevation: 0,
+          shadowColor: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(EditorialTokens.controlRadius),
@@ -1637,13 +1638,15 @@ Future<void> openAppearanceCustomizerSheet(
                                         ],
                                       ),
                                     ),
-                                    OutlinedButton(
+                                    ElevatedButton(
                                       onPressed: () {
                                         onToggleLightDark();
                                       },
-                                      style: OutlinedButton.styleFrom(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: sheetBg,
                                         foregroundColor: textDark,
-                                        side: BorderSide(color: border),
+                                        elevation: 0,
+                                        shadowColor: Colors.transparent,
                                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(6),
@@ -1676,13 +1679,13 @@ Future<void> openAppearanceCustomizerSheet(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                                       decoration: BoxDecoration(
-                                        color: activeTheme.id == theme.id
-                                            ? primary.withValues(alpha: isDark ? 0.14 : 0.08)
-                                            : sheetBg,
+                                        color: activeTheme.id == theme.id ? mutedBg : sheetBg,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: activeTheme.id == theme.id ? primary : border,
-                                          width: activeTheme.id == theme.id ? 1.5 : 1.0,
+                                          color: activeTheme.id == theme.id
+                                              ? primary.withValues(alpha: isDark ? 0.36 : 0.32)
+                                              : border,
+                                          width: 1.0,
                                         ),
                                       ),
                                       child: Row(
@@ -1777,13 +1780,13 @@ Future<void> openAppearanceCustomizerSheet(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                                       decoration: BoxDecoration(
-                                        color: activeFont.id == fp.id
-                                            ? primary.withValues(alpha: isDark ? 0.14 : 0.08)
-                                            : sheetBg,
+                                        color: activeFont.id == fp.id ? mutedBg : sheetBg,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: activeFont.id == fp.id ? primary : border,
-                                          width: activeFont.id == fp.id ? 1.5 : 1.0,
+                                          color: activeFont.id == fp.id
+                                              ? primary.withValues(alpha: isDark ? 0.36 : 0.32)
+                                              : border,
+                                          width: 1.0,
                                         ),
                                       ),
                                       child: Row(
