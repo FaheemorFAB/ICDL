@@ -278,12 +278,12 @@ class _IcdlAttendanceAppState extends State<IcdlAttendanceApp> {
               ),
             ),
             textTheme: TextTheme(
-              bodyLarge: TextStyle(fontSize: 16, color: AppColors.lightTextPrimary, fontWeight: FontWeight.w500),
-              bodyMedium: TextStyle(fontSize: 16, color: AppColors.lightTextPrimary),
-              bodySmall: TextStyle(fontSize: 14, color: AppColors.lightTextSecondary, fontWeight: FontWeight.w400),
+              bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: AppColors.lightTextPrimary, fontWeight: FontWeight.w500),
+              bodyMedium: TextStyle(fontSize: 15, height: 1.48, color: AppColors.lightTextPrimary, fontWeight: FontWeight.w500),
+              bodySmall: TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.lightTextSecondary, fontWeight: FontWeight.w500),
               titleLarge: TextStyle(fontSize: 20, color: AppColors.lightTextPrimary, fontWeight: FontWeight.w700),
               titleMedium: TextStyle(fontSize: 16, color: AppColors.lightTextPrimary, fontWeight: FontWeight.w700),
-              titleSmall: TextStyle(fontSize: 14, color: AppColors.lightTextSecondary, fontWeight: FontWeight.w500),
+              titleSmall: TextStyle(fontSize: 14, color: AppColors.lightTextSecondary, fontWeight: FontWeight.w600),
             ),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(
@@ -363,12 +363,12 @@ class _IcdlAttendanceAppState extends State<IcdlAttendanceApp> {
               ),
             ),
             textTheme: TextTheme(
-              bodyLarge: TextStyle(fontSize: 16, color: AppColors.darkTextPrimary, fontWeight: FontWeight.w500),
-              bodyMedium: TextStyle(fontSize: 16, color: AppColors.darkTextPrimary),
-              bodySmall: TextStyle(fontSize: 14, color: AppColors.darkTextSecondary, fontWeight: FontWeight.w400),
+              bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: AppColors.darkTextPrimary, fontWeight: FontWeight.w500),
+              bodyMedium: TextStyle(fontSize: 15, height: 1.48, color: AppColors.darkTextPrimary, fontWeight: FontWeight.w500),
+              bodySmall: TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.darkTextSecondary, fontWeight: FontWeight.w500),
               titleLarge: TextStyle(fontSize: 20, color: AppColors.darkTextPrimary, fontWeight: FontWeight.w700),
               titleMedium: TextStyle(fontSize: 16, color: AppColors.darkTextPrimary, fontWeight: FontWeight.w700),
-              titleSmall: TextStyle(fontSize: 14, color: AppColors.darkTextSecondary, fontWeight: FontWeight.w500),
+              titleSmall: TextStyle(fontSize: 14, color: AppColors.darkTextSecondary, fontWeight: FontWeight.w600),
             ),
             elevatedButtonTheme: ElevatedButtonThemeData(
               style: ElevatedButton.styleFrom(

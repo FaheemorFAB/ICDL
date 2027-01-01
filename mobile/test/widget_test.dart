@@ -1512,7 +1512,8 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Campus Shift Schedule'), findsOneWidget);
+    expect(find.text('Core Workflows'), findsOneWidget);
+    expect(find.text('Campus Shift Schedule'), findsNothing);
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(960, 800);

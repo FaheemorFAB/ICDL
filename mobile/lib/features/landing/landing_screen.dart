@@ -97,129 +97,160 @@ class _LandingScreenState extends State<LandingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ------------------------------------------------------------
-                  // TOP STUDIO BAR
-                  // ------------------------------------------------------------
                   Container(
                     decoration: BoxDecoration(
                       color: bg,
                       border: Border(bottom: BorderSide(color: border)),
                     ),
-                    padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 14),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.asset(
-                                'assets/images/logo.png',
-                                width: 36,
-                                height: 36,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            SizedBox(width: isCompact ? 8 : 12),
-                            if (!isDesktop)
-                              Expanded(child: brandColumn)
-                            else ...[
-                              Flexible(child: brandColumn),
-                              SizedBox(width: w >= 1080 ? 44 : 20),
-                              _headerLink('Capabilities', () => _scrollToSection(_capabilitiesKey), textSub),
-                              SizedBox(width: w >= 1080 ? 24 : 12),
-                              _headerLink('Mobile App', () => _scrollToSection(_downloadsKey), textSub),
-                              const Spacer(),
-                            ],
-                            IconButton(
-                              icon: Icon(
-                                Icons.palette_outlined,
-                                color: textSub,
-                                size: isCompact ? 19 : 20,
-                              ),
-                              tooltip: 'Themes & Fonts',
-                              style: IconButton.styleFrom(
-                                minimumSize: Size(isCompact ? 34 : 40, 38),
-                                padding: EdgeInsets.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              onPressed: () => openAppearanceCustomizerSheet(
-                                context,
-                                isDarkMode: isDark,
-                                onToggleLightDark: widget.onToggleTheme,
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(
-                                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                                color: textSub,
-                                size: isCompact ? 19 : 20,
-                              ),
-                              tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-                              style: IconButton.styleFrom(
-                                minimumSize: Size(isCompact ? 34 : 40, 38),
-                                padding: EdgeInsets.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              onPressed: widget.onToggleTheme,
-                            ),
-                            SizedBox(width: isCompact ? 4 : 8),
-                            SizedBox(
-                              height: 38,
-                              child: ElevatedButton.icon(
-                                onPressed: () => widget.onOpenLogin(initialTab: 0),
-                                icon: const Text(
-                                  'Sign In',
-                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                                ),
-                                label: const Icon(Icons.arrow_forward_rounded, size: 15),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: brand,
-                                  foregroundColor: EditorialTokens.ctaFg(isDark),
-                                  elevation: 0,
-                                  padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                                ),
-                              ),
-                            ),
-                          ],
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 24 : (isCompact ? 10 : 16),
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            width: 36,
+                            height: 36,
+                            fit: BoxFit.cover,
+                          ),
                         ),
-                      ),
+                        SizedBox(width: isCompact ? 8 : 12),
+                        Flexible(child: brandColumn),
+                        if (isDesktop) ...[
+                          SizedBox(width: w >= 1080 ? 36 : 20),
+                          _headerLink('Workflows', () => _scrollToSection(_capabilitiesKey), textSub),
+                          SizedBox(width: w >= 1080 ? 20 : 12),
+                          _headerLink('Mobile App', () => _scrollToSection(_downloadsKey), textSub),
+                        ],
+                        const Spacer(),
+                        IconButton(
+                          icon: Icon(
+                            Icons.palette_outlined,
+                            color: textSub,
+                            size: isCompact ? 19 : 20,
+                          ),
+                          tooltip: 'Themes & Fonts',
+                          style: IconButton.styleFrom(
+                            minimumSize: Size(isCompact ? 34 : 40, 38),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () => openAppearanceCustomizerSheet(
+                            context,
+                            isDarkMode: isDark,
+                            onToggleLightDark: widget.onToggleTheme,
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                            color: textSub,
+                            size: isCompact ? 19 : 20,
+                          ),
+                          tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                          style: IconButton.styleFrom(
+                            minimumSize: Size(isCompact ? 34 : 40, 38),
+                            padding: EdgeInsets.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: widget.onToggleTheme,
+                        ),
+                        SizedBox(width: isCompact ? 4 : 8),
+                        SizedBox(
+                          height: 38,
+                          child: ElevatedButton.icon(
+                            onPressed: () => widget.onOpenLogin(initialTab: 0),
+                            icon: const Text(
+                              'Sign In',
+                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                            ),
+                            label: const Icon(Icons.arrow_forward_rounded, size: 15),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: brand,
+                              foregroundColor: EditorialTokens.ctaFg(isDark),
+                              elevation: 0,
+                              padding: EdgeInsets.symmetric(horizontal: isCompact ? 10 : 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
-                  CustomPaint(
-                    painter: _SanctuaryHeroBackdropPainter(
-                      isDark: isDark,
-                      bg: bg,
-                      primary: brand,
-                      gold: EditorialTokens.gold(isDark),
-                    ),
-                    child: Container(
-                      padding: EdgeInsets.fromLTRB(
-                        hPad,
-                        isDesktop ? 88 : (isTablet ? 64 : 44),
-                        hPad,
-                        isDesktop ? 92 : (isTablet ? 68 : 48),
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(bottom: BorderSide(color: border)),
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 740),
-                          child: _buildCenteredSanctuaryHero(
-                            isDesktop: isDesktop,
-                            isTablet: isTablet,
-                            isDark: isDark,
-                            brand: brand,
-                            mutedSurface: mutedSurface,
-                            border: border,
-                            textDark: textDark,
-                            textSub: textSub,
+                  ClipRect(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Image.asset(
+                            'assets/images/hero_sanctuary.jpg',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerLeft,
+                            errorBuilder: (_, _, _) => ColoredBox(color: bg),
                           ),
                         ),
-                      ),
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                                colors: isDark
+                                    ? [
+                                        bg.withValues(alpha: 0.42),
+                                        bg.withValues(alpha: 0.78),
+                                        bg.withValues(alpha: 0.90),
+                                      ]
+                                    : [
+                                        bg.withValues(alpha: 0.84),
+                                        bg.withValues(alpha: 0.92),
+                                        bg.withValues(alpha: 0.96),
+                                      ],
+                                stops: const [0.0, 0.48, 1.0],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: _SanctuaryHeroBackdropPainter(
+                              isDark: isDark,
+                              bg: bg,
+                              primary: brand,
+                              gold: EditorialTokens.gold(isDark),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: EdgeInsets.fromLTRB(
+                            hPad,
+                            isDesktop ? 92 : (isTablet ? 64 : 46),
+                            hPad,
+                            isDesktop ? 96 : (isTablet ? 68 : 50),
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: border)),
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 740),
+                              child: _buildCenteredSanctuaryHero(
+                                isDesktop: isDesktop,
+                                isTablet: isTablet,
+                                isDark: isDark,
+                                brand: brand,
+                                mutedSurface: mutedSurface,
+                                border: border,
+                                textDark: textDark,
+                                textSub: textSub,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
@@ -239,17 +270,6 @@ class _LandingScreenState extends State<LandingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildShiftScheduleOverview(
-                              isDesktop: isDesktop,
-                              surface: bg,
-                              mutedSurface: mutedSurface,
-                              border: border,
-                              brand: brand,
-                              textDark: textDark,
-                              textSub: textSub,
-                              textMuted: textMuted,
-                            ),
-                            SizedBox(height: isDesktop ? 44 : 32),
                             Text(
                               'Core Workflows',
                               style: EditorialTokens.serifDisplay(
@@ -527,8 +547,11 @@ class _LandingScreenState extends State<LandingScreen> {
             'بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.center,
-            style: EditorialTokens.serifDisplay(
-              fontSize: isDesktop ? 28 : 23,
+            style: TextStyle(
+              fontFamily: 'Amiri',
+              fontFamilyFallback: const ['NotoNaskhArabic', 'serif'],
+              fontSize: isDesktop ? 30 : 24,
+              fontWeight: FontWeight.w700,
               color: gold,
               height: 1.55,
             ),
@@ -657,155 +680,6 @@ class _LandingScreenState extends State<LandingScreen> {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildShiftScheduleOverview({
-    required bool isDesktop,
-    required Color surface,
-    required Color mutedSurface,
-    required Color border,
-    required Color brand,
-    required Color textDark,
-    required Color textSub,
-    required Color textMuted,
-  }) {
-    const shifts = [
-      ('Fajr Shift', '04:00 AM – 08:00 AM', 'Morning classes'),
-      ('Asr Shift', '03:00 PM – 05:30 PM', 'Afternoon sessions'),
-      ('Maghrib Shift', '05:30 PM – 08:00 PM', 'Evening classes'),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.schedule_rounded, size: 17, color: brand),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Campus Shift Schedule',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: textDark,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                'Library Hall · Room 1 – Room 4',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textMuted),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (isDesktop)
-            Row(
-              children: [
-                for (int i = 0; i < shifts.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: mutedSurface,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            shifts[i].$1,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            shifts[i].$2,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: textSub,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            shifts[i].$3,
-                            style: TextStyle(fontSize: 12, color: textMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (int i = 0; i < shifts.length; i++) ...[
-                  if (i > 0) Divider(height: 18, color: border),
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 10,
-                      runSpacing: 4,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              shifts[i].$1,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: textDark,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              shifts[i].$3,
-                              style: TextStyle(fontSize: 12, color: textMuted),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          shifts[i].$2,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: textSub,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
         ],
       ),
     );
@@ -1148,9 +1022,7 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 }
 
-/// Atmospheric theme-adaptive Sanctuary Hero backdrop inspired by calm Islamic
-/// architectural chiaroscuro lighting (warm radial glow + subtle side silhouettes
-/// on wider viewports, completely legible and contrast-safe across all 7 palettes).
+/// Soft theme-reactive ambient lighting overlay for the Sanctuary hero canvas.
 class _SanctuaryHeroBackdropPainter extends CustomPainter {
   final bool isDark;
   final Color bg;
@@ -1167,9 +1039,8 @@ class _SanctuaryHeroBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    // Soft ambient radial warmth anchored left-of-center behind the lantern zone.
-    final glowCenter = Offset(size.width * 0.18, size.height * 0.44);
-    final glowRadius = math.max(size.width, size.height) * 0.58;
+    final glowCenter = Offset(size.width * 0.16, size.height * 0.42);
+    final glowRadius = math.max(size.width, size.height) * 0.55;
     canvas.drawRect(
       rect,
       Paint()
@@ -1180,63 +1051,13 @@ class _SanctuaryHeroBackdropPainter extends CustomPainter {
           ),
           radius: glowRadius / math.max(size.width, 1),
           colors: [
-            gold.withValues(alpha: isDark ? 0.14 : 0.08),
-            primary.withValues(alpha: isDark ? 0.06 : 0.03),
+            gold.withValues(alpha: isDark ? 0.12 : 0.05),
+            primary.withValues(alpha: isDark ? 0.07 : 0.04),
             bg.withValues(alpha: 0),
           ],
           stops: const [0.0, 0.45, 1.0],
         ).createShader(rect),
     );
-
-    // On tablet/desktop widths, render an understated brass-line hanging lantern
-    // silhouette on the left and subtle horizontal book-edge rules on the right,
-    // keeping the center hero text unobstructed.
-    if (size.width >= 720) {
-      final lx = size.width * 0.13;
-      final linePaint = Paint()
-        ..color = gold.withValues(alpha: isDark ? 0.22 : 0.18)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2;
-
-      // Suspension chain & minimal octagonal lantern outline
-      canvas.drawLine(Offset(lx, 0), Offset(lx, size.height * 0.30), linePaint);
-      final topY = size.height * 0.30;
-      final botY = topY + 62;
-      final lanternPath = Path()
-        ..moveTo(lx, topY)
-        ..lineTo(lx - 18, topY + 14)
-        ..lineTo(lx - 14, botY - 10)
-        ..lineTo(lx, botY)
-        ..lineTo(lx + 14, botY - 10)
-        ..lineTo(lx + 18, topY + 14)
-        ..close();
-      canvas.drawPath(
-        lanternPath,
-        Paint()
-          ..color = gold.withValues(alpha: isDark ? 0.08 : 0.06)
-          ..style = PaintingStyle.fill,
-      );
-      canvas.drawPath(lanternPath, linePaint);
-
-      // Minimal soft-toned ledger lines in lower-right foreground margin
-      final rx = size.width * 0.80;
-      final by = size.height - 26;
-      final bookPaint = Paint()
-        ..color = gold.withValues(alpha: isDark ? 0.14 : 0.11)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0;
-      for (int i = 0; i < 3; i++) {
-        final w = 110.0 - i * 16.0;
-        final y = by - i * 14.0;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(rx + i * 8, y, w, 10),
-            const Radius.circular(2),
-          ),
-          bookPaint,
-        );
-      }
-    }
   }
 
   @override
