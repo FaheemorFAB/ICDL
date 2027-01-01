@@ -1535,11 +1535,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                     ),
                   ),
                 ),
-          body: IslamicLatticeBackground(
-            isDark: isDark,
-            child: SafeArea(
-              bottom: false,
-              child: Center(
+          body: SafeArea(
+            bottom: false,
+            child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: shellMaxWidth),
                   child: Column(
@@ -1674,7 +1672,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                   ],
                 ),
               ),
-            ),
             ),
           ),
         );
@@ -2737,7 +2734,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     Color textSub,
     Color textMuted,
   ) {
-    final cardBg = AppColors.archSurface(isDark);
+    final cardBg = EditorialTokens.surface(isDark);
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final brand = isDark ? AppColors.darkPrimary : AppColors.lightPrimary;
     final amber = isDark ? AppColors.leaveDark : AppColors.leave;
@@ -2746,20 +2743,20 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final isApprovedLeave = rec?.status == AttendanceStatus.leave;
     final isPendingLeave = rec?.isLeavePending == true;
 
-    String eyebrow = 'SHIFT SCHEDULE';
+    String? eyebrow;
     String headline = 'No shifts scheduled today';
-    String detail = 'Check Full Schedule to review upcoming shifts or request leave.';
+    String detail = 'Open your full schedule to view assigned shifts or request leave.';
     String? nextSubject;
     String? nextMeta;
     Color accent = brand;
 
     if (isApprovedLeave) {
-      eyebrow = 'LEAVE APPROVED';
+      eyebrow = 'Leave approved';
       headline = 'On approved leave today';
       detail = (rec?.leaveReason ?? '').isNotEmpty ? rec!.leaveReason! : 'Leave recorded for today.';
       accent = amber;
     } else if (isPendingLeave) {
-      eyebrow = 'LEAVE PENDING';
+      eyebrow = 'Leave pending';
       headline = 'Leave request awaiting review';
       detail = (rec?.leaveReason ?? '').isNotEmpty ? rec!.leaveReason! : 'Submitted to Super Admin.';
       accent = amber;
@@ -2780,26 +2777,28 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       }
     }
 
-    return IslamicArchCard(
-      isDark: isDark,
-      backgroundColor: cardBg,
-      borderColor: border,
-      archHeight: 28.0,
-      padding: const EdgeInsets.fromLTRB(22, 42, 22, 24),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+        border: Border.all(color: border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            eyebrow,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-              color: nextSubject != null ? textMuted : accent,
+          if (eyebrow != null) ...[
+            Text(
+              eyebrow,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: nextSubject != null ? textMuted : accent,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
           Text(
             headline,
             textAlign: TextAlign.center,

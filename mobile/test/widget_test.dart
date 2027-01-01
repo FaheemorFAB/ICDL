@@ -77,9 +77,9 @@ void main() {
     await tester.ensureVisible(find.text('Download for Android'));
     await tester.pumpAndSettle();
     expect(find.text('Download for Android'), findsOneWidget);
-    await tester.ensureVisible(find.text('PORTAL CAPABILITIES'));
+    await tester.ensureVisible(find.text('Core Workflows'));
     await tester.pumpAndSettle();
-    expect(find.text('PORTAL CAPABILITIES'), findsOneWidget);
+    expect(find.text('Core Workflows'), findsOneWidget);
 
     // Navigate from Landing Page to Login Screen via Sign In button
     await tester.ensureVisible(find.text('Sign In'));
@@ -647,7 +647,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Attendance'), findsWidgets);
-    expect(find.text('WORKSPACE'), findsOneWidget);
+    expect(find.text('ICDL Console'), findsOneWidget);
     expect(find.byType(ChoiceChip), findsNothing);
     expect(find.byType(FilterChip), findsNothing);
 
@@ -656,13 +656,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(Drawer), findsNothing);
-    expect(find.text('WORKSPACE'), findsNothing);
+    expect(find.text('ICDL Console'), findsNothing);
 
     await tester.tap(find.byTooltip('Expand Menu'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(Drawer), findsNothing);
-    expect(find.text('WORKSPACE'), findsOneWidget);
+    expect(find.text('ICDL Console'), findsOneWidget);
 
     final sections = <MapEntry<String, String>>[
       const MapEntry('Shifts', 'Assign Shift'),
@@ -1512,12 +1512,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('SHIFT VERIFIED · MAIN DARSGAH'), findsOneWidget);
+    expect(find.text('Campus Shift Schedule'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     tester.view.physicalSize = const Size(960, 800);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('PORTAL CAPABILITIES'), findsOneWidget);
+    expect(find.text('Core Workflows'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -3049,5 +3049,37 @@ void main() {
       ),
     );
     expect(xml, isNot(contains('01:00 AM')));
+  });
+
+  testWidgets('EditorialRoleBadge renders filled color circle profile badges for Teacher, Manager, and Admin',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              EditorialRoleBadge(roleValue: 'teacher', isDark: false),
+              EditorialRoleBadge(roleValue: 'manager', isDark: false),
+              EditorialRoleBadge(roleValue: 'super_admin', isDark: true),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('T'), findsOneWidget);
+    expect(find.text('M'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
+
+    final circleContainers = tester.widgetList<Container>(find.descendant(
+      of: find.byType(EditorialRoleBadge),
+      matching: find.byType(Container),
+    ));
+    expect(circleContainers.length, 3);
+    for (final c in circleContainers) {
+      final dec = c.decoration as BoxDecoration;
+      expect(dec.shape, BoxShape.circle);
+      expect(dec.color, isNotNull);
+    }
   });
 }

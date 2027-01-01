@@ -3596,10 +3596,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     EditorialNavDestination(icon: Icons.grid_view_outlined, label: 'More'),
                   ],
                 ),
-          body: IslamicLatticeBackground(
-            isDark: isDark,
-            child: isWide
-                ? Row(
+          body: isWide
+              ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       AnimatedContainer(
@@ -3642,7 +3640,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       child: bodies[_selectedSectionIndex],
                     ),
                   ),
-          ),
         );
       },
     );
@@ -3666,33 +3663,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF103F31) : EditorialTokens.bg(isDark),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: border),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
             child: Row(
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    color: EditorialTokens.gold(isDark),
-                    border: Border.all(
-                      color: EditorialTokens.gold(isDark).withValues(alpha: 0.65),
-                    ),
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      color: Colors.white,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.cover,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -3701,27 +3682,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Super Admin', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: textDark)),
-                      Text('ICDL Console', style: TextStyle(fontSize: 11, color: textMuted)),
+                      Text('ICDL Console', style: TextStyle(fontSize: 11.5, color: textMuted)),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              'WORKSPACE',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.1,
-                color: textMuted,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
+          Divider(height: 1, color: border),
+          const SizedBox(height: 10),
           Expanded(
             child: ListView.builder(
               itemCount: _sections.length,
@@ -3811,15 +3780,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    border: Border.all(color: EditorialTokens.gold(isDark), width: 1.5),
+                ClipOval(
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    width: 42,
+                    height: 42,
+                    fit: BoxFit.cover,
                   ),
-                  child: ClipOval(child: Image.asset('assets/images/logo.png', fit: BoxFit.cover)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

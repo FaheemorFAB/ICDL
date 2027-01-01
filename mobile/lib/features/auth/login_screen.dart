@@ -126,11 +126,9 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: IslamicLatticeBackground(
-        isDark: isDark,
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
               final isDesktop = constraints.maxWidth >= 900;
 
               final formSection = Center(
@@ -153,27 +151,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ? CrossAxisAlignment.start
                                 : CrossAxisAlignment.center,
                             children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                padding: const EdgeInsets.all(2.5),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(8),
-                                  color: EditorialTokens.gold(isDark),
-                                  border: Border.all(
-                                    color: EditorialTokens.gold(isDark).withValues(alpha: 0.7),
-                                  ),
-                                ),
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(6),
-                                    color: Colors.white,
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Image.asset(
-                                    'assets/images/logo.png',
-                                    fit: BoxFit.cover,
-                                  ),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.asset(
+                                  'assets/images/logo.png',
+                                  width: 52,
+                                  height: 52,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -315,64 +299,52 @@ class _LoginScreenState extends State<LoginScreen> {
                     flex: 5,
                     child: Container(
                       margin: const EdgeInsets.fromLTRB(28, 8, 0, 28),
+                      padding: const EdgeInsets.all(40),
                       decoration: BoxDecoration(
                         color: panelBg,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: panelBorder),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: IslamicLatticeBackground(
-                        isDark: true,
-                        child: Padding(
-                          padding: const EdgeInsets.all(44),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: EditorialTokens.gold(true).withValues(alpha: 0.45),
-                                  ),
-                                ),
-                                child: Text(
-                                  'ICDL PORTAL',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.3,
-                                    color: EditorialTokens.gold(true),
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                'Shift Attendance,\nDesigned for\nEveryday Clarity.',
-                                style: EditorialTokens.serifDisplay(
-                                  fontSize: 38,
-                                  color: const Color(0xFFF4F5F0),
-                                  height: 1.10,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              const SizedBox(height: 22),
-                              _panelAssuranceRow(Icons.my_location_outlined, 'Fajr · Asr · Maghrib 10m GPS check-in'),
-                              const SizedBox(height: 10),
-                              _panelAssuranceRow(Icons.verified_user_outlined, 'Admin, Manager & Teacher access'),
-                              const SizedBox(height: 10),
-                              _panelAssuranceRow(Icons.table_chart_outlined, 'Closed-app alerts & Excel (.xls) exports'),
-                              const Spacer(),
-                              Text(
-                                'ICDL · Academic Governance System',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                ),
-                              ),
-                            ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Islamic Centre of Dawah & Learning',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.8),
+                            ),
                           ),
-                        ),
+                          const Spacer(),
+                          Text(
+                            'Faculty Attendance\n& Shift Schedule',
+                            style: EditorialTokens.serifDisplay(
+                              fontSize: 34,
+                              color: const Color(0xFFF4F5F0),
+                              height: 1.12,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Sign in to mark campus shift check-ins, manage timetables, review leaves, or export attendance sheets.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.55,
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'Fajr · Asr · Maghrib',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: EditorialTokens.gold(true),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -382,25 +354,6 @@ class _LoginScreenState extends State<LoginScreen> {
             },
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _panelAssuranceRow(IconData icon, String label) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: EditorialTokens.gold(true)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.white.withValues(alpha: 0.88),
-            ),
-          ),
-        ),
-      ],
     );
   }
 

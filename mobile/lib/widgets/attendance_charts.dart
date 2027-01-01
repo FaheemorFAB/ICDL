@@ -618,12 +618,13 @@ class IslamicDonutArchCard extends StatelessWidget {
     final totalCount = total.round();
     final dayPct = total > 0 ? ((pVal / total) * 100).round() : 0;
 
-    return IslamicArchCard(
-      isDark: isDarkMode,
-      backgroundColor: AppColors.archSurface(isDarkMode),
-      borderColor: EditorialTokens.border(isDarkMode),
-      archHeight: 56.0,
-      padding: const EdgeInsets.fromLTRB(24, 68, 24, 28),
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: EditorialTokens.surface(isDarkMode),
+        borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+        border: Border.all(color: EditorialTokens.border(isDarkMode)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

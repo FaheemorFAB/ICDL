@@ -68,7 +68,6 @@ class _LandingScreenState extends State<LandingScreen> {
     final textSub = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final brand = isDark ? AppColors.darkPrimary : AppColors.lightPrimary;
-    final softBrand = isDark ? AppColors.darkEmeraldSoft : AppColors.emeraldSoft;
 
     return Scaffold(
       backgroundColor: bg,
@@ -80,32 +79,15 @@ class _LandingScreenState extends State<LandingScreen> {
             final isTablet = w >= 640 && w < 960;
             final isCompact = w < 380;
             final hPad = isDesktop ? 48.0 : (isTablet ? 32.0 : (isCompact ? 14.0 : 20.0));
-            final brandColumn = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'ICDL',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: EditorialTokens.serifDisplay(
-                    fontSize: 16,
-                    color: textDark,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                Text(
-                  'FACULTY OPERATIONS',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    color: textMuted,
-                  ),
-                ),
-              ],
+            final brandColumn = Text(
+              'ICDL',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: EditorialTokens.serifDisplay(
+                fontSize: 18,
+                color: textDark,
+                letterSpacing: 0.5,
+              ),
             );
 
             return SingleChildScrollView(
@@ -128,24 +110,13 @@ class _LandingScreenState extends State<LandingScreen> {
                         constraints: const BoxConstraints(maxWidth: 1180),
                         child: Row(
                           children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(6),
-                                color: EditorialTokens.gold(isDark),
-                                border: Border.all(
-                                  color: EditorialTokens.gold(isDark).withValues(alpha: 0.7),
-                                ),
-                              ),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(6),
-                                  color: Colors.white,
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.asset(
+                                'assets/images/logo.png',
+                                width: 36,
+                                height: 36,
+                                fit: BoxFit.cover,
                               ),
                             ),
                             SizedBox(width: isCompact ? 8 : 12),
@@ -216,63 +187,27 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                   ),
 
-                  // ------------------------------------------------------------
-                  // SECTION 1: ASYMMETRIC STUDIO HERO + PRODUCT BENTO
-                  // ------------------------------------------------------------
-                  IslamicLatticeBackground(
-                    isDark: isDark,
-                    child: Container(
-                      padding: EdgeInsets.fromLTRB(
-                        hPad,
-                        isDesktop ? 76 : 44,
-                        hPad,
-                        isDesktop ? 84 : 48,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(bottom: BorderSide(color: border)),
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1180),
-                          child: isDesktop
-                              ? Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Expanded(
-                                      flex: 7,
-                                      child: _buildHeroCopy(
-                                        isDesktop: true,
-                                        isDark: isDark,
-                                        brand: brand,
-                                        border: border,
-                                        surface: surface,
-                                        textDark: textDark,
-                                        textSub: textSub,
-                                        textMuted: textMuted,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 56),
-                                    Expanded(
-                                      flex: 6,
-                                      child: _buildProductBentoPreview(
-                                        isDark: isDark,
-                                        surface: surface,
-                                        mutedSurface: mutedSurface,
-                                        softBrand: softBrand,
-                                        border: border,
-                                        brand: brand,
-                                        textDark: textDark,
-                                        textSub: textSub,
-                                        textMuted: textMuted,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    _buildHeroCopy(
-                                      isDesktop: false,
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      hPad,
+                      isDesktop ? 68 : 40,
+                      hPad,
+                      isDesktop ? 76 : 44,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: border)),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180),
+                        child: isDesktop
+                            ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    flex: 7,
+                                    child: _buildHeroCopy(
+                                      isDesktop: true,
                                       isDark: isDark,
                                       brand: brand,
                                       border: border,
@@ -281,33 +216,56 @@ class _LandingScreenState extends State<LandingScreen> {
                                       textSub: textSub,
                                       textMuted: textMuted,
                                     ),
-                                    const SizedBox(height: 36),
-                                    _buildProductBentoPreview(
-                                      isDark: isDark,
+                                  ),
+                                  const SizedBox(width: 56),
+                                  Expanded(
+                                    flex: 6,
+                                    child: _buildShiftScheduleOverview(
                                       surface: surface,
                                       mutedSurface: mutedSurface,
-                                      softBrand: softBrand,
                                       border: border,
                                       brand: brand,
                                       textDark: textDark,
                                       textSub: textSub,
                                       textMuted: textMuted,
                                     ),
-                                  ],
-                                ),
-                        ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildHeroCopy(
+                                    isDesktop: false,
+                                    isDark: isDark,
+                                    brand: brand,
+                                    border: border,
+                                    surface: surface,
+                                    textDark: textDark,
+                                    textSub: textSub,
+                                    textMuted: textMuted,
+                                  ),
+                                  const SizedBox(height: 32),
+                                  _buildShiftScheduleOverview(
+                                    surface: surface,
+                                    mutedSurface: mutedSurface,
+                                    border: border,
+                                    brand: brand,
+                                    textDark: textDark,
+                                    textSub: textSub,
+                                    textMuted: textMuted,
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
                   ),
 
-                  // ------------------------------------------------------------
-                  // SECTION 2: PORTAL CAPABILITIES (NUMBERED 01 / 02 / 03 GRID)
-                  // ------------------------------------------------------------
                   Container(
                     key: _capabilitiesKey,
                     padding: EdgeInsets.symmetric(
                       horizontal: hPad,
-                      vertical: isDesktop ? 76 : 48,
+                      vertical: isDesktop ? 68 : 44,
                     ),
                     decoration: BoxDecoration(
                       color: surface,
@@ -320,25 +278,15 @@ class _LandingScreenState extends State<LandingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'PORTAL CAPABILITIES',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.4,
-                                color: brand,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Designed for Academic Reliability',
+                              'Core Workflows',
                               style: EditorialTokens.serifDisplay(
-                                fontSize: isDesktop ? 32 : 24,
+                                fontSize: isDesktop ? 30 : 24,
                                 color: textDark,
-                                letterSpacing: -0.4,
+                                letterSpacing: -0.35,
                                 height: 1.14,
                               ),
                             ),
-                            const SizedBox(height: 36),
+                            const SizedBox(height: 28),
                             isDesktop
                                 ? IntrinsicHeight(
                                     child: Row(
@@ -346,11 +294,9 @@ class _LandingScreenState extends State<LandingScreen> {
                                       children: [
                                         Expanded(
                                           child: _buildCapabilityColumn(
-                                            numLabel: '01',
-                                            eyebrow: 'SHIFT-BASED CHECK-IN',
-                                            title: 'Campus Perimeter & Dual Stamp',
+                                            title: 'Campus GPS Check-In',
                                             body:
-                                                'Strictly tied to assigned timetable shifts with 10-meter campus verification on both class check-in and check-out.',
+                                                'Verify presence within campus coordinates during each assigned class shift.',
                                             icon: Icons.my_location_outlined,
                                             brand: brand,
                                             textDark: textDark,
@@ -360,11 +306,9 @@ class _LandingScreenState extends State<LandingScreen> {
                                         Container(width: 1, color: border, margin: const EdgeInsets.symmetric(horizontal: 28)),
                                         Expanded(
                                           child: _buildCapabilityColumn(
-                                            numLabel: '02',
-                                            eyebrow: 'CLOSED-APP DELIVERY',
-                                            title: 'Three-Layer Class Alerts',
+                                            title: 'Shift Leave & Reminders',
                                             body:
-                                                'Server-scheduled Web Push and native Android, Huawei, and iOS notifications arrive at -15m before start and -10m before checkout.',
+                                                'Submit per-shift leave requests and receive class reminders even when the app is closed.',
                                             icon: Icons.notifications_active_outlined,
                                             brand: brand,
                                             textDark: textDark,
@@ -374,11 +318,9 @@ class _LandingScreenState extends State<LandingScreen> {
                                         Container(width: 1, color: border, margin: const EdgeInsets.symmetric(horizontal: 28)),
                                         Expanded(
                                           child: _buildCapabilityColumn(
-                                            numLabel: '03',
-                                            eyebrow: 'ADMINISTRATION LEDGER',
-                                            title: 'Multi-Sheet Excel (.xls) Export',
+                                            title: 'Excel (.xls) Reports',
                                             body:
-                                                'Export consolidated faculty summaries, timestamped shift logs, and approved leaves directly to Excel across Web and Android.',
+                                                'Download formatted faculty attendance workbooks directly from Web or Android.',
                                             icon: Icons.table_chart_outlined,
                                             brand: brand,
                                             textDark: textDark,
@@ -392,35 +334,29 @@ class _LandingScreenState extends State<LandingScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
                                       _buildCapabilityColumn(
-                                        numLabel: '01',
-                                        eyebrow: 'SHIFT-BASED CHECK-IN',
-                                        title: 'Campus Perimeter & Dual Stamp',
+                                        title: 'Campus GPS Check-In',
                                         body:
-                                            'Strictly tied to assigned timetable shifts with 10-meter campus verification on both class check-in and check-out.',
+                                            'Verify presence within campus coordinates during each assigned class shift.',
                                         icon: Icons.my_location_outlined,
                                         brand: brand,
                                         textDark: textDark,
                                         textSub: textSub,
                                       ),
-                                      Divider(height: 40, color: border),
+                                      Divider(height: 36, color: border),
                                       _buildCapabilityColumn(
-                                        numLabel: '02',
-                                        eyebrow: 'CLOSED-APP DELIVERY',
-                                        title: 'Three-Layer Class Alerts',
+                                        title: 'Shift Leave & Reminders',
                                         body:
-                                            'Server-scheduled Web Push and native Android, Huawei, and iOS notifications arrive at -15m before start and -10m before checkout.',
+                                            'Submit per-shift leave requests and receive class reminders even when the app is closed.',
                                         icon: Icons.notifications_active_outlined,
                                         brand: brand,
                                         textDark: textDark,
                                         textSub: textSub,
                                       ),
-                                      Divider(height: 40, color: border),
+                                      Divider(height: 36, color: border),
                                       _buildCapabilityColumn(
-                                        numLabel: '03',
-                                        eyebrow: 'ADMINISTRATION LEDGER',
-                                        title: 'Multi-Sheet Excel (.xls) Export',
+                                        title: 'Excel (.xls) Reports',
                                         body:
-                                            'Export consolidated faculty summaries, timestamped shift logs, and approved leaves directly to Excel across Web and Android.',
+                                            'Download formatted faculty attendance workbooks directly from Web or Android.',
                                         icon: Icons.table_chart_outlined,
                                         brand: brand,
                                         textDark: textDark,
@@ -434,14 +370,11 @@ class _LandingScreenState extends State<LandingScreen> {
                     ),
                   ),
 
-                  // ------------------------------------------------------------
-                  // SECTION 3: MOBILE DISTRIBUTION (ANDROID APK & IOS PWA)
-                  // ------------------------------------------------------------
                   Container(
                     key: _downloadsKey,
                     padding: EdgeInsets.symmetric(
                       horizontal: hPad,
-                      vertical: isDesktop ? 76 : 48,
+                      vertical: isDesktop ? 68 : 44,
                     ),
                     color: bg,
                     child: Center(
@@ -450,16 +383,6 @@ class _LandingScreenState extends State<LandingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'MOBILE ACCESS',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.4,
-                                color: brand,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
                             Text(
                               'Install on Your Device',
                               style: EditorialTokens.serifDisplay(
@@ -713,174 +636,104 @@ class _LandingScreenState extends State<LandingScreen> {
     );
   }
 
-  Widget _buildProductBentoPreview({
-    required bool isDark,
+  Widget _buildShiftScheduleOverview({
     required Color surface,
     required Color mutedSurface,
-    required Color softBrand,
     required Color border,
     required Color brand,
     required Color textDark,
     required Color textSub,
     required Color textMuted,
   }) {
-    return EditorialEntrance(
-      index: 2,
+    const shifts = [
+      ('Fajr Shift', '04:00 AM – 08:00 AM', 'Morning classes'),
+      ('Asr Shift', '03:00 PM – 05:30 PM', 'Afternoon sessions'),
+      ('Maghrib Shift', '05:30 PM – 08:00 PM', 'Evening classes'),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Primary live shift preview specimen wrapped in Mihrab Sanctuary Arch
-          IslamicArchCard(
-            isDark: isDark,
-            backgroundColor: surface,
-            borderColor: border,
-            archHeight: 22.0,
-            padding: const EdgeInsets.fromLTRB(22, 36, 22, 22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: EditorialTokens.present(isDark),
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        'SHIFT VERIFIED · MAIN DARSGAH',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.9,
-                          color: brand,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '3.4m',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Arabic Language & Grammar',
-                  style: EditorialTokens.serifDisplay(
-                    fontSize: 20,
+          Row(
+            children: [
+              Icon(Icons.schedule_rounded, size: 17, color: brand),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Campus Shift Schedule',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
                     color: textDark,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '06:00 PM – 07:00 PM · Evening Shift',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: textSub,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Divider(height: 1, color: border),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('CHECK-IN', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: textMuted)),
-                          const SizedBox(height: 2),
-                          Text('05:51 PM', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark, fontFeatures: const [FontFeature.tabularFigures()])),
-                        ],
-                      ),
-                    ),
-                    Container(width: 1, height: 26, color: border),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('CHECK-OUT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: textMuted)),
-                          const SizedBox(height: 2),
-                          Text('07:01 PM', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: brand, fontFeatures: const [FontFeature.tabularFigures()])),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          // Secondary mini Bento row (intrinsic equal height)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.notifications_active_outlined, size: 17, color: brand),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Closed-App Push',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textDark),
+          const SizedBox(height: 14),
+          for (int i = 0; i < shifts.length; i++) ...[
+            if (i > 0) Divider(height: 18, color: border),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 4,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        shifts[i].$1,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: textDark,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '-15m start · -10m out',
-                          style: TextStyle(fontSize: 11.5, color: textMuted),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        shifts[i].$3,
+                        style: TextStyle(fontSize: 12, color: textMuted),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    shifts[i].$2,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: textSub,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: mutedSurface,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.location_on_outlined, size: 16, color: brand),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: mutedSurface,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.table_chart_outlined, size: 17, color: brand),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Excel (.xls) Export',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textDark),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '3 structured sheets',
-                          style: TextStyle(fontSize: 11.5, color: textMuted),
-                        ),
-                      ],
-                    ),
+                  child: Text(
+                    'Library Hall · Room 1 – Room 4',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textSub),
                   ),
                 ),
               ],
@@ -892,8 +745,6 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 
   Widget _buildCapabilityColumn({
-    required String numLabel,
-    required String eyebrow,
     required String title,
     required String body,
     required IconData icon,
@@ -904,40 +755,12 @@ class _LandingScreenState extends State<LandingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              numLabel,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: brand,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                eyebrow,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.9,
-                  color: textSub,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(icon, size: 17, color: brand),
-          ],
-        ),
-        const SizedBox(height: 14),
+        Icon(icon, size: 20, color: brand),
+        const SizedBox(height: 12),
         Text(
           title,
           style: TextStyle(
-            fontSize: 18,
+            fontSize: 17,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
             color: textDark,

@@ -571,11 +571,11 @@ class EditorialStatusText extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Transform.rotate(
-          angle: math.pi / 4,
-          child: Container(
-            width: 7,
-            height: 7,
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
             color: color,
           ),
         ),
@@ -1440,7 +1440,7 @@ class IslamicStatusBadge extends StatelessWidget {
   }
 }
 
-/// Minimalist typographic role marker: T for Teacher, M for Manager, A for Admin.
+/// Profile-style filled color circle role badge: T (Teacher), M (Manager), A (Admin).
 class EditorialRoleBadge extends StatelessWidget {
   final String roleValue; // 'teacher' | 'manager' | 'super_admin'
   final bool isDark;
@@ -1462,16 +1462,42 @@ class EditorialRoleBadge extends StatelessWidget {
     final String code = isManager ? 'M' : (isAdmin ? 'A' : 'T');
     final String semanticTitle = isManager ? 'Manager' : (isAdmin ? 'Admin' : 'Teacher');
 
+    final Color fillColor;
+    final Color fgColor;
+    if (isManager) {
+      fillColor = isDark ? const Color(0xFF2563EB) : const Color(0xFF1D4ED8);
+      fgColor = Colors.white;
+    } else if (isAdmin) {
+      fillColor = isDark ? const Color(0xFF475569) : const Color(0xFF334155);
+      fgColor = Colors.white;
+    } else {
+      fillColor = EditorialTokens.primary(isDark);
+      fgColor = EditorialTokens.ctaFg(isDark);
+    }
+
+    final double diameter = compact ? 22.0 : 28.0;
+
     return Tooltip(
       message: semanticTitle,
       child: Semantics(
         label: semanticTitle,
-        child: Text(
-          code,
-          style: EditorialTokens.serifDisplay(
-            fontSize: compact ? 14 : 16,
-            fontWeight: FontWeight.w700,
-            color: EditorialTokens.gold(isDark),
+        child: Container(
+          width: diameter,
+          height: diameter,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: fillColor,
+          ),
+          child: Text(
+            code,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: compact ? 11.5 : 13.5,
+              fontWeight: FontWeight.w700,
+              height: 1.0,
+              color: fgColor,
+            ),
           ),
         ),
       ),
