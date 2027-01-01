@@ -156,6 +156,20 @@ class ClassAlertKeepAliveService : Service() {
         }
     }
 
+    private fun currentAppBuildCode(): Long {
+        return try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (_: Throwable) {
+            2L
+        }
+    }
+
     private fun syncServerEvents() {
         val creds = CampusProximityManager.getBackgroundSyncCredentials(this) ?: return
         val (userId, deviceToken, lastMs) = creds
@@ -165,6 +179,7 @@ class ClassAlertKeepAliveService : Service() {
                 put("user_id", userId)
                 put("device_token", deviceToken)
                 put("since_ms", lastMs)
+                put("app_build", currentAppBuildCode())
             }
             conn = (URL(SYNC_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

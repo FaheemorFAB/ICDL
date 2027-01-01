@@ -1,3 +1,4 @@
+import { fetchActiveAppRelease } from './lib/app-release.mjs';
 import { dispatchPushBatch } from './lib/push-senders.mjs';
 
 export default async function handler() {
@@ -93,7 +94,62 @@ export default async function handler() {
     console.warn('[class-reminder-push] Server event jobs query skipped:', err?.message);
   }
 
-  const jobs = [...reminderJobs, ...flaggedJobs, ...serverEventJobs];
+  // Step E: Auto-dispatch active global app update alert once per subscribed user.
+  let updateBroadcastJobs = [];
+  const serviceRoleKey = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  if (serviceRoleKey) {
+    try {
+      const release = await fetchActiveAppRelease();
+      if (release?.broadcast_active && release.announcement_key) {
+        const srvHeaders = {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          'Content-Type': 'application/json',
+        };
+        const [subsRes, logRes] = await Promise.all([
+          fetch(
+            `${supabaseUrl}/rest/v1/push_subscriptions?enabled=eq.true&select=id,provider,endpoint,device_token,p256dh,auth,user_id,platform`,
+            { method: 'GET', headers: srvHeaders },
+          ),
+          fetch(
+            `${supabaseUrl}/rest/v1/push_event_dispatch_log?event_key=eq.${encodeURIComponent(release.announcement_key)}&select=user_id`,
+            { method: 'GET', headers: srvHeaders },
+          ),
+        ]);
+        if (subsRes.ok && logRes.ok) {
+          const subs = (await subsRes.json().catch(() => [])) || [];
+          const sentLogs = (await logRes.json().catch(() => [])) || [];
+          const notifiedUsers = new Set(
+            (Array.isArray(sentLogs) ? sentLogs : [])
+              .map((r) => String(r.user_id || '').trim())
+              .filter(Boolean),
+          );
+          updateBroadcastJobs = (Array.isArray(subs) ? subs : [])
+            .filter((s) => !notifiedUsers.has(String(s.user_id || '').trim()))
+            .map((sub) => ({
+              subscription_id: sub.id,
+              provider: sub.provider || 'webpush',
+              endpoint: sub.endpoint,
+              device_token: sub.device_token,
+              p256dh: sub.p256dh,
+              auth: sub.auth,
+              user_id: sub.user_id,
+              timetable_entry_id: release.announcement_key,
+              event_key: release.announcement_key,
+              reminder_type: 'server_event',
+              is_server_event: true,
+              title: release.title,
+              body: release.message,
+              url: '/downloads/ICDL.apk',
+            }));
+        }
+      }
+    } catch (err) {
+      console.warn('[class-reminder-push] App update check skipped:', err?.message);
+    }
+  }
+
+  const jobs = [...reminderJobs, ...flaggedJobs, ...serverEventJobs, ...updateBroadcastJobs];
   if (jobs.length === 0) {
     return Response.json({ ok: true, swept: sweptCount, checked: 0, sent: 0 });
   }

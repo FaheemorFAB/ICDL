@@ -85,7 +85,7 @@ export async function sendWebPush({ job, subject, vapidPublicKey, vapidPrivateKe
     title: job.title,
     body: job.body,
     tag: `icdl-${job.reminder_type || 'alert'}-${job.timetable_entry_id || 'general'}`,
-    url: '/',
+    url: job.url || '/',
   });
 
   const body = encryptWebPushPayload({

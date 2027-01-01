@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:icdl_mobile/core/constants/app_colors.dart';
 import 'package:icdl_mobile/core/constants/campus_time.dart';
+import 'package:icdl_mobile/core/services/app_update_service.dart';
 import 'package:icdl_mobile/core/services/excel_export_service.dart';
 import 'package:icdl_mobile/core/services/location_service.dart';
 import 'package:icdl_mobile/core/services/notification_service.dart';
@@ -3085,5 +3086,36 @@ void main() {
       expect(dec.shape, BoxShape.circle);
       expect(dec.color, isNotNull);
     }
+  });
+
+  test('AppReleaseInfo parses version metadata and detects optional vs mandatory Android updates', () {
+    final current = AppReleaseInfo.fromJson({
+      'latest_version': '1.1.0',
+      'latest_build': AppReleaseInfo.currentBuild,
+      'min_required_build': 1,
+      'apk_url': 'https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk',
+    });
+    expect(current.hasUpdate, isFalse);
+    expect(current.isMandatory, isFalse);
+
+    final newerOptional = AppReleaseInfo.fromJson({
+      'latest_version': '1.2.0',
+      'latest_build': AppReleaseInfo.currentBuild + 1,
+      'min_required_build': AppReleaseInfo.currentBuild,
+      'announcement_key': 'app_update_v1_2_0',
+      'title': 'ICDL v1.2.0',
+      'message': 'New improvements available.',
+      'apk_url': '',
+    });
+    expect(newerOptional.hasUpdate, isTrue);
+    expect(newerOptional.isMandatory, isFalse);
+    expect(newerOptional.apkUrl, AppReleaseInfo.fallbackApkUrl);
+
+    final forced = AppReleaseInfo.fromJson({
+      'latest_build': AppReleaseInfo.currentBuild + 2,
+      'min_required_build': AppReleaseInfo.currentBuild + 1,
+    });
+    expect(forced.hasUpdate, isTrue);
+    expect(forced.isMandatory, isTrue);
   });
 }

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/campus_time.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/excel_export_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/notification_service.dart';
@@ -263,6 +264,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     super.initState();
     _loadAllData();
     _initNotifications();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdateService.checkAndroidUpdateIfNeeded(context);
+    });
   }
 
   @override
@@ -6385,6 +6389,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                             ),
                           ),
                           TextButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _openBroadcastUpdateDialog();
+                            },
+                            child: Text(
+                              'Broadcast',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brand),
+                            ),
+                          ),
+                          TextButton(
                             onPressed: () async {
                               final messenger = ScaffoldMessenger.of(context);
                               Navigator.pop(ctx);
@@ -6403,7 +6417,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                             },
                             child: Text(
                               kIsWeb ? 'Test Push' : 'Test 10s',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brand),
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textDark),
                             ),
                           ),
                         ],
@@ -6503,6 +6517,128 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         );
       },
     );
+  }
+
+  Future<void> _openBroadcastUpdateDialog() async {
+    final isDark = widget.isDarkMode;
+    final cardBg = EditorialTokens.surface(isDark);
+    final textDark = EditorialTokens.text(isDark);
+    final textSub = EditorialTokens.subText(isDark);
+    final brand = EditorialTokens.primary(isDark);
+    final ctaFg = EditorialTokens.ctaFg(isDark);
+
+    final titleCtrl = TextEditingController(
+      text: 'ICDL Update Ready (v${AppReleaseInfo.currentVersion})',
+    );
+    final bodyCtrl = TextEditingController(
+      text: 'Sleek mobile layout and 7 punchy themes are live. Open icdl-attendance-portal.netlify.app to update.',
+    );
+    bool forceResend = true;
+    bool sending = false;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: cardBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            title: Row(
+              children: [
+                Icon(Icons.campaign_outlined, color: brand, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Broadcast App Update',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: textDark),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Push an immediate notification to all subscribed Android and PWA users.',
+                    style: TextStyle(fontSize: 12.5, height: 1.4, color: textSub),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildField('Notification Title', 'Title', titleCtrl, isDark, textDark, textSub, brand),
+                  const SizedBox(height: 10),
+                  _buildField(
+                    'Message',
+                    'Release summary & update link',
+                    bodyCtrl,
+                    isDark,
+                    textDark,
+                    textSub,
+                    brand,
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    value: forceResend,
+                    onChanged: sending ? null : (v) => setDialogState(() => forceResend = v ?? true),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    activeColor: brand,
+                    title: Text(
+                      'Notify everyone (even if notified before)',
+                      style: TextStyle(fontSize: 12.5, color: textDark),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: sending ? null : () => Navigator.pop(ctx),
+                child: Text('Cancel', style: TextStyle(color: textSub)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: brand,
+                  foregroundColor: ctaFg,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                ),
+                onPressed: sending
+                    ? null
+                    : () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        setDialogState(() => sending = true);
+                        final result = await AppUpdateService.broadcastGlobalUpdate(
+                          title: titleCtrl.text,
+                          body: bodyCtrl.text,
+                          force: forceResend,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(result.message),
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 5),
+                            ),
+                          );
+                        }
+                      },
+                child: Text(
+                  sending ? 'Sending...' : 'Send Globally',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      titleCtrl.dispose();
+      bodyCtrl.dispose();
+    }
   }
 
   Widget _buildField(

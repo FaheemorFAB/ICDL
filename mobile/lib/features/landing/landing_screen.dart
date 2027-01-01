@@ -3,10 +3,10 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/widgets/editorial_ui.dart';
 
 class LandingScreen extends StatefulWidget {
@@ -31,14 +31,8 @@ class _LandingScreenState extends State<LandingScreen> {
   final GlobalKey _downloadsKey = GlobalKey();
 
   static const String _portalOrigin = 'https://icdl-attendance-portal.netlify.app';
-  static const String _supabaseV1ApkUrl =
-      'https://jgmjlxwufolvrltaqqpe.supabase.co/storage/v1/object/public/downloads/ICDL%20v1.apk';
-  static const String _supabaseV1HyphenApkUrl =
-      'https://jgmjlxwufolvrltaqqpe.supabase.co/storage/v1/object/public/downloads/ICDL-v1.apk';
-  static const String _supabaseApkUrl =
-      'https://jgmjlxwufolvrltaqqpe.supabase.co/storage/v1/object/public/downloads/ICDL.apk';
-  static const String _supabaseArm64ApkUrl =
-      'https://jgmjlxwufolvrltaqqpe.supabase.co/storage/v1/object/public/downloads/ICDL-arm64.apk';
+  static const String _githubLatestApkUrl =
+      'https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk';
 
   @override
   void dispose() {
@@ -841,30 +835,20 @@ class _LandingScreenState extends State<LandingScreen> {
 
   Future<void> _handleAndroidDownload(BuildContext context) async {
     final origin = _resolvedOrigin();
-    final candidates = [
-      Uri.parse('$origin/downloads/ICDL%20v1.apk'),
-      Uri.parse('$origin/downloads/ICDL.apk'),
-      Uri.parse(_supabaseV1ApkUrl),
-      Uri.parse(_supabaseV1HyphenApkUrl),
-      Uri.parse(_supabaseApkUrl),
-      Uri.parse(_supabaseArm64ApkUrl),
-    ];
-
-    for (final uri in candidates) {
+    final release = await AppUpdateService.fetchLatestRelease(origin: origin);
+    final apkUrl = (release != null && release.apkUrl.isNotEmpty)
+        ? release.apkUrl
+        : _githubLatestApkUrl;
+    final uri = Uri.tryParse(apkUrl);
+    if (uri != null) {
       try {
-        final head = await http.head(uri).timeout(const Duration(seconds: 4));
-        final contentType = (head.headers['content-type'] ?? '').toLowerCase();
-        if (head.statusCode >= 200 &&
-            head.statusCode < 300 &&
-            !contentType.contains('text/html')) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-          return;
-        }
+        final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (launched) return;
       } catch (_) {}
     }
 
     if (!context.mounted) return;
-    _showAndroidInstallModal(context, _supabaseV1ApkUrl);
+    _showAndroidInstallModal(context, apkUrl);
   }
 
   void _showAndroidInstallModal(BuildContext context, String apkUrl) {
@@ -908,7 +892,7 @@ class _LandingScreenState extends State<LandingScreen> {
               const SizedBox(height: 10),
               _installStepRow(
                 '2',
-                'Standalone APK (ICDL v1.apk): Install directly from ICDL Administration or download from storage ($apkUrl).',
+                'Standalone APK (v${AppReleaseInfo.currentVersion}): Download directly from $apkUrl.',
                 brand,
                 textSub,
               ),

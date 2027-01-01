@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/campus_time.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/supabase_service.dart';
@@ -353,6 +354,9 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     _notifications.beginSession(role: _currentTeacher.role, userId: _currentTeacher.id);
     _initNotificationsAndLocation();
     _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdateService.checkAndroidUpdateIfNeeded(context);
+    });
   }
 
   @override

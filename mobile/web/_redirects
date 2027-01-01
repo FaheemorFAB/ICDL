@@ -1,2 +1,4 @@
-/downloads/*  https://jgmjlxwufolvrltaqqpe.supabase.co/storage/v1/object/public/downloads/:splat  302!
+/downloads/ICDL%20v1.apk  https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk  302!
+/downloads/ICDL-v1.apk  https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk  302!
+/downloads/*  https://github.com/FaheemorFAB/ICDL/releases/latest/download/:splat  302!
 /*  /index.html  200

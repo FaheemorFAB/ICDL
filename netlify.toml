@@ -11,8 +11,20 @@
   schedule = "*/5 * * * *"
 
 [[redirects]]
+  from = "/downloads/ICDL%20v1.apk"
+  to = "https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/downloads/ICDL-v1.apk"
+  to = "https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk"
+  status = 302
+  force = true
+
+[[redirects]]
   from = "/downloads/*"
-  to = "https://jgmjlxwufolvrltaqqpe.supabase.co/storage/v1/object/public/downloads/:splat"
+  to = "https://github.com/FaheemorFAB/ICDL/releases/latest/download/:splat"
   status = 302
   force = true
 

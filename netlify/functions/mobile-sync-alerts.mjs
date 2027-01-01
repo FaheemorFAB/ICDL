@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { fetchActiveAppRelease, injectLegacyAppUpdateEvent } from './lib/app-release.mjs';
 
 export default async function handler(request) {
   if (request.method !== 'POST') {
@@ -25,10 +26,15 @@ export default async function handler(request) {
   const userId = String(body?.user_id || '').trim();
   const deviceToken = String(body?.device_token || '').trim();
   const sinceMs = Number(body?.since_ms || 0);
+  const appBuildRaw = Number(body?.app_build);
+  const appBuild =
+    Number.isFinite(appBuildRaw) && appBuildRaw > 0 ? Math.floor(appBuildRaw) : 1;
 
   if (!userId || !deviceToken) {
     return Response.json({ success: false, code: 'missing_fields' }, { status: 400 });
   }
+
+  const releasePromise = fetchActiveAppRelease();
 
   const tokenHash = crypto.createHash('sha256').update(deviceToken, 'utf8').digest('hex');
   const headers = {
@@ -52,7 +58,8 @@ export default async function handler(request) {
       });
       if (rpcRes.ok) {
         const payload = await rpcRes.json();
-        return Response.json(payload, { status: 200 });
+        const release = await releasePromise;
+        return Response.json(injectLegacyAppUpdateEvent(payload, appBuild, release), { status: 200 });
       }
       if (rpcRes.status !== 404 && !serviceRoleKey) {
         const errText = await rpcRes.text();
@@ -188,16 +195,23 @@ export default async function handler(request) {
         }
       }
 
-      return Response.json({
-        success: true,
-        role,
-        today: todayStr,
-        server_ms: Date.now(),
-        on_leave_today: onLeaveToday,
-        leave_entry_ids: leaveEntryIds,
-        timetable,
-        events,
-      });
+      const release = await releasePromise;
+      return Response.json(
+        injectLegacyAppUpdateEvent(
+          {
+            success: true,
+            role,
+            today: todayStr,
+            server_ms: Date.now(),
+            on_leave_today: onLeaveToday,
+            leave_entry_ids: leaveEntryIds,
+            timetable,
+            events,
+          },
+          appBuild,
+          release,
+        ),
+      );
     }
 
     // super_admin fallback
@@ -255,15 +269,22 @@ export default async function handler(request) {
       }
     }
 
-    return Response.json({
-      success: true,
-      role,
-      today: todayStr,
-      server_ms: Date.now(),
-      on_leave_today: false,
-      timetable: [],
-      events,
-    });
+    const release = await releasePromise;
+    return Response.json(
+      injectLegacyAppUpdateEvent(
+        {
+          success: true,
+          role,
+          today: todayStr,
+          server_ms: Date.now(),
+          on_leave_today: false,
+          timetable: [],
+          events,
+        },
+        appBuild,
+        release,
+      ),
+    );
   } catch (err) {
     console.error('[mobile-sync-alerts] Fallback error:', err?.message);
     return Response.json({ success: false, code: 'network_error' }, { status: 502 });

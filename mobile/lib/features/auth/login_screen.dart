@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/app_update_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/widgets/editorial_ui.dart';
 import '../../models/user_profile.dart';
@@ -35,6 +36,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePw = true;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdateService.checkAndroidUpdateIfNeeded(context);
+    });
+  }
 
   @override
   void dispose() {
