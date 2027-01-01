@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:icdl_mobile/core/constants/app_colors.dart';
+import 'package:icdl_mobile/core/constants/campus_time.dart';
 import 'package:icdl_mobile/core/services/excel_export_service.dart';
 import 'package:icdl_mobile/core/services/location_service.dart';
 import 'package:icdl_mobile/core/services/notification_service.dart';
@@ -609,7 +610,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(EditorialBottomNav),
-        matching: find.text('History'),
+        matching: find.text('Performance'),
       ),
     );
     await tester.pump(const Duration(milliseconds: 450));
@@ -1806,13 +1807,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    await tester.tap(find.text('History'));
+    await tester.tap(find.text('Performance'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Usul al-Fiqh'), findsOneWidget);
+    expect(find.text('Usul al-Fiqh'), findsWidgets);
     expect(find.text('In 5:54 PM · Out 7:02 PM'), findsOneWidget);
-    expect(find.text('Seerah Seminar'), findsOneWidget);
+    expect(find.text('Seerah Seminar'), findsWidgets);
     expect(find.text('In 4:04 PM'), findsOneWidget);
     expect(find.text('Flagged'), findsOneWidget);
   });
@@ -2646,5 +2647,407 @@ void main() {
     expect(find.text('Not feeling well'), findsOneWidget);
     expect(find.text('Family matter'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('AdminHomeScreen.computeShiftDayStats marks totals as present/assigned per shift without fractions', () {
+    final monday = DateTime(2026, 12, 14);
+    final teachers = [
+      for (int i = 1; i <= 5; i++)
+        UserProfile(
+          id: 't-$i',
+          issuedId: 'T-10$i',
+          email: 't$i@icdl.edu',
+          fullName: 'Staff $i',
+          role: UserRole.teacher,
+          createdAt: DateTime(2026, 12, 1),
+        ),
+    ];
+
+    final timetable = [
+      // Fajr assigned to all 5 teachers
+      for (int i = 1; i <= 5; i++)
+        TimetableEntry(
+          id: 'fajr-$i',
+          teacherId: 't-$i',
+          teacherName: 'Staff $i',
+          subjectName: 'Quran',
+          dayOfWeek: 'Daily',
+          startTime: '04:00 AM',
+          endTime: '08:00 AM',
+          room: 'Library Hall',
+        ),
+      // Asr assigned to t-1, t-2, t-3
+      for (int i = 1; i <= 3; i++)
+        TimetableEntry(
+          id: 'asr-$i',
+          teacherId: 't-$i',
+          teacherName: 'Staff $i',
+          subjectName: 'Hadith',
+          dayOfWeek: 'Daily',
+          startTime: '03:00 PM',
+          endTime: '05:30 PM',
+          room: 'Room 1',
+        ),
+    ];
+
+    // Fajr: t-1 & t-2 Present, t-3 Approved Leave, t-4 & t-5 Absent
+    // Asr: t-1 Present, t-2 & t-3 Absent
+    final classRecords = [
+      ClassAttendanceRecord(
+        id: 'c1',
+        timetableEntryId: 'fajr-1',
+        teacherId: 't-1',
+        subjectName: 'Quran',
+        date: monday,
+        scheduledStart: '04:00 AM',
+        scheduledEnd: '08:00 AM',
+        status: ClassAttendanceStatus.present,
+      ),
+      ClassAttendanceRecord(
+        id: 'c2',
+        timetableEntryId: 'fajr-2',
+        teacherId: 't-2',
+        subjectName: 'Quran',
+        date: monday,
+        scheduledStart: '04:00 AM',
+        scheduledEnd: '08:00 AM',
+        status: ClassAttendanceStatus.present,
+      ),
+      ClassAttendanceRecord(
+        id: 'c3',
+        timetableEntryId: 'fajr-3',
+        teacherId: 't-3',
+        subjectName: 'Quran',
+        date: monday,
+        scheduledStart: '04:00 AM',
+        scheduledEnd: '08:00 AM',
+        status: ClassAttendanceStatus.leave,
+        leaveStatus: 'approved',
+      ),
+      ClassAttendanceRecord(
+        id: 'c4',
+        timetableEntryId: 'asr-1',
+        teacherId: 't-1',
+        subjectName: 'Hadith',
+        date: monday,
+        scheduledStart: '03:00 PM',
+        scheduledEnd: '05:30 PM',
+        status: ClassAttendanceStatus.present,
+      ),
+    ];
+
+    final stats = AdminHomeScreen.computeShiftDayStats(
+      date: monday,
+      teachers: teachers,
+      timetable: timetable,
+      classRecords: classRecords,
+      dailyRecords: const [],
+      todayOverride: monday,
+    );
+
+    expect(stats.usingShiftTotals, isTrue);
+    expect(stats.total, 8);
+    expect(stats.present, 3);
+    expect(stats.leave, 1);
+    expect(stats.absent, 4);
+    expect(stats.groups.length, 2);
+    expect(stats.groups[0].name, 'Fajr');
+    expect(stats.groups[0].present, 2);
+    expect(stats.groups[0].leave, 1);
+    expect(stats.groups[0].absent, 2);
+    expect(stats.groups[0].total, 5);
+    expect(stats.groups[1].name, 'Asr');
+    expect(stats.groups[1].present, 1);
+    expect(stats.groups[1].leave, 0);
+    expect(stats.groups[1].absent, 2);
+    expect(stats.groups[1].total, 3);
+  });
+
+  testWidgets('Teacher Performance dashboard displays completion rate, punctuality, streak, and shift breakdown',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final nowDay = DateTime(2026, 12, 16, 19, 0);
+    const teacher = UserProfile(
+      id: 'teacher-perf-1',
+      issuedId: 'T-777',
+      email: 'perf@icdl.edu',
+      fullName: 'Ustadh Hamza',
+      role: UserRole.teacher,
+      department: 'Arabic',
+    );
+    final historyShifts = [
+      ClassAttendanceRecord(
+        id: 'p1',
+        timetableEntryId: 'tt-p1',
+        teacherId: 'teacher-perf-1',
+        subjectName: 'Quran Tajweed',
+        room: 'Library Hall',
+        date: DateTime(2026, 12, 16),
+        scheduledStart: '04:00 AM',
+        scheduledEnd: '08:00 AM',
+        scheduledStartMinutes: 240,
+        scheduledEndMinutes: 480,
+        status: ClassAttendanceStatus.present,
+        arrivalStatus: ClassArrivalStatus.onTime,
+        checkInTime: DateTime(2026, 12, 16, 4, 2),
+      ),
+      ClassAttendanceRecord(
+        id: 'p2',
+        timetableEntryId: 'tt-p2',
+        teacherId: 'teacher-perf-1',
+        subjectName: 'Hadith Studies',
+        room: 'Room 1',
+        date: DateTime(2026, 12, 15),
+        scheduledStart: '03:00 PM',
+        scheduledEnd: '05:30 PM',
+        scheduledStartMinutes: 900,
+        scheduledEndMinutes: 1050,
+        status: ClassAttendanceStatus.present,
+        arrivalStatus: ClassArrivalStatus.late,
+        checkInTime: DateTime(2026, 12, 15, 15, 22),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TeacherHomeScreen(
+          teacher: teacher,
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onLogout: () {},
+          clockNowOverride: nowDay,
+          initialTimetableOverride: const [],
+          initialClassHistoryOverride: historyShifts,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(EditorialBottomNav),
+        matching: find.text('Performance'),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Completion'), findsOneWidget);
+    expect(find.text('100%'), findsWidgets);
+    expect(find.text('50%'), findsWidgets); // 1 of 2 on-time
+    expect(find.text('Arrival & Completion'), findsOneWidget);
+    expect(find.text('By Shift'), findsOneWidget);
+    expect(find.text('Shift Log'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('All 7 color themes and 5 font pairings meet WCAG AA+ contrast in Light and Dark modes', () {
+    expect(AppColors.allThemes.length, 7);
+    expect(AppColors.fontPresets.length, 5);
+
+    for (final t in AppColors.allThemes) {
+      // Light mode contrast checks
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightTextPrimary, t.lightBackground),
+        greaterThanOrEqualTo(10.0),
+        reason: '${t.name} lightTextPrimary on lightBackground',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightTextPrimary, t.lightSurface),
+        greaterThanOrEqualTo(10.0),
+        reason: '${t.name} lightTextPrimary on lightSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightTextSecondary, t.lightSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} lightTextSecondary on lightSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightTextMuted, t.lightSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} lightTextMuted on lightSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightCtaFg, t.lightPrimary),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} lightCtaFg on lightPrimary',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightPresent, t.lightSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} lightPresent on lightSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightLeave, t.lightSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} lightLeave on lightSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.lightAbsent, t.lightSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} lightAbsent on lightSurface',
+      );
+
+      // Dark mode contrast checks
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkTextPrimary, t.darkBackground),
+        greaterThanOrEqualTo(10.0),
+        reason: '${t.name} darkTextPrimary on darkBackground',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkTextPrimary, t.darkSurface),
+        greaterThanOrEqualTo(10.0),
+        reason: '${t.name} darkTextPrimary on darkSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkTextSecondary, t.darkSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} darkTextSecondary on darkSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkTextMuted, t.darkSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} darkTextMuted on darkSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkCtaFg, t.darkPrimary),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} darkCtaFg on darkPrimary',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkPresent, t.darkSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} darkPresent on darkSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkLeave, t.darkSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} darkLeave on darkSurface',
+      );
+      expect(
+        IcdlColorTheme.contrastRatio(t.darkAbsent, t.darkSurface),
+        greaterThanOrEqualTo(4.5),
+        reason: '${t.name} darkAbsent on darkSurface',
+      );
+    }
+  });
+
+  testWidgets('Themes & Typography selector updates color palette and font pairing live across the app',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(AppColors.resetDefaults);
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const IcdlAttendanceApp(
+        initialThemeMode: ThemeMode.light,
+        showLandingPageOverride: false,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 900));
+
+    await tester.tap(find.byTooltip('Themes & Fonts'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Themes & Typography'), findsOneWidget);
+    for (final t in AppColors.allThemes) {
+      expect(find.text(t.name), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Al-Andalus Sapphire'));
+    await tester.pump();
+    expect(AppColors.activeTheme.id, 'sapphire');
+
+    await tester.ensureVisible(find.text('Scholarly Serif'));
+    await tester.tap(find.text('Scholarly Serif'));
+    await tester.pump();
+    expect(AppColors.activeFont.id, 'noto_serif');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('CampusTime normalizes UTC server timestamps to IST and suppresses synthetic 1 AM override clocks', () {
+    // 01:00 UTC is 06:30 AM IST (Fajr shift) — must never show 01:00 AM.
+    final dailyRec = TeacherAttendanceRecord.fromJson({
+      'id': 'rec-ist-1',
+      'teacher_id': 't-ist-1',
+      'date': '2026-12-31',
+      'status': 'P',
+      'check_in_time': '2026-12-31T01:00:00+00:00',
+    });
+    expect(dailyRec.checkInTime?.isUtc, isFalse);
+    expect(CampusTime.formatTime12(dailyRec.checkInTime!), '06:30 AM');
+
+    final auditRec = AttendanceAuditRecord.fromJson({
+      'id': 'aud-ist-1',
+      'record_id': 't-ist-1',
+      'old_status': 'A',
+      'new_status': 'P',
+      'reason': 'Verified gate log',
+      'created_at': '2026-12-31T01:15:00Z',
+    });
+    expect(CampusTime.formatTime12(auditRec.createdAt), '06:45 AM');
+
+    // Wire serialization always emits explicit Z-suffixed UTC timestamps.
+    expect(CampusTime.utcIsoNow().endsWith('Z'), isTrue);
+    expect(dailyRec.toJson()['check_in_time'].toString().endsWith('Z'), isTrue);
+
+    // Synthetic 01:00 AM stamp on an Admin Override row is suppressed while genuine 06:30 AM check-ins stay visible.
+    final syntheticOverride = ClassAttendanceRecord.fromJson({
+      'id': 'cls-ovr-1',
+      'timetable_entry_id': 'tt-1',
+      'teacher_id': 't-1',
+      'subject_name': 'Fajr Quran',
+      'date': '2026-12-31',
+      'scheduled_start': '04:00 AM',
+      'scheduled_end': '08:00 AM',
+      'status': 'P',
+      'check_in_time': '2026-12-30T19:30:00Z', // 01:00 AM IST next day
+      'is_admin_override': true,
+      'verification_method': 'admin_override',
+    });
+    expect(
+      CampusTime.isPlausibleOverrideClock(
+        syntheticOverride.checkInTime!,
+        isAdminOverride: syntheticOverride.isAdminOverride,
+      ),
+      isFalse,
+    );
+    expect(
+      CampusTime.isPlausibleOverrideClock(
+        dailyRec.checkInTime!,
+        isAdminOverride: false,
+      ),
+      isTrue,
+    );
+
+    final xml = ExcelExportService.buildWorkbookXml(
+      AttendanceExportBundle(
+        fromDate: DateTime(2026, 12, 31),
+        toDate: DateTime(2026, 12, 31),
+        teachers: const [
+          UserProfile(
+            id: 't-1',
+            issuedId: 'T-901',
+            email: 't1@icdl.edu',
+            fullName: 'Ustadh Bilal',
+            role: UserRole.teacher,
+          ),
+        ],
+        timetable: const [],
+        classRecords: [syntheticOverride],
+        dailyRecords: const [],
+      ),
+    );
+    expect(xml, isNot(contains('01:00 AM')));
   });
 }

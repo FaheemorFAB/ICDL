@@ -80,6 +80,33 @@ class _LandingScreenState extends State<LandingScreen> {
             final isTablet = w >= 640 && w < 960;
             final isCompact = w < 380;
             final hPad = isDesktop ? 48.0 : (isTablet ? 32.0 : (isCompact ? 14.0 : 20.0));
+            final brandColumn = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'ICDL',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EditorialTokens.serifDisplay(
+                    fontSize: 16,
+                    color: textDark,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+                Text(
+                  'FACULTY OPERATIONS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: textMuted,
+                  ),
+                ),
+              ],
+            );
 
             return SingleChildScrollView(
               controller: _scrollController,
@@ -121,48 +148,47 @@ class _LandingScreenState extends State<LandingScreen> {
                                 child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'ICDL',
-                                    style: EditorialTokens.serifDisplay(
-                                      fontSize: 16,
-                                      color: textDark,
-                                      letterSpacing: 0.6,
-                                    ),
-                                  ),
-                                  Text(
-                                    'FACULTY OPERATIONS',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 1.0,
-                                      color: textMuted,
-                                    ),
-                                  ),
-                                ],
+                            SizedBox(width: isCompact ? 8 : 12),
+                            if (!isDesktop)
+                              Expanded(child: brandColumn)
+                            else ...[
+                              Flexible(child: brandColumn),
+                              SizedBox(width: w >= 1080 ? 44 : 20),
+                              _headerLink('Capabilities', () => _scrollToSection(_capabilitiesKey), textSub),
+                              SizedBox(width: w >= 1080 ? 24 : 12),
+                              _headerLink('Mobile App', () => _scrollToSection(_downloadsKey), textSub),
+                              const Spacer(),
+                            ],
+                            IconButton(
+                              icon: Icon(
+                                Icons.palette_outlined,
+                                color: textSub,
+                                size: isCompact ? 19 : 20,
+                              ),
+                              tooltip: 'Themes & Fonts',
+                              style: IconButton.styleFrom(
+                                minimumSize: Size(isCompact ? 34 : 40, 38),
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () => openAppearanceCustomizerSheet(
+                                context,
+                                isDarkMode: isDark,
+                                onToggleLightDark: widget.onToggleTheme,
                               ),
                             ),
-                            if (isDesktop) ...[
-                              const SizedBox(width: 44),
-                              _headerLink('Capabilities', () => _scrollToSection(_capabilitiesKey), textSub),
-                              const SizedBox(width: 24),
-                              _headerLink('Mobile App', () => _scrollToSection(_downloadsKey), textSub),
-                            ],
-                            const Spacer(),
                             IconButton(
                               icon: Icon(
                                 isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                                 color: textSub,
-                                size: 20,
+                                size: isCompact ? 19 : 20,
                               ),
                               tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                              style: IconButton.styleFrom(
+                                minimumSize: Size(isCompact ? 34 : 40, 38),
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
                               onPressed: widget.onToggleTheme,
                             ),
                             SizedBox(width: isCompact ? 4 : 8),

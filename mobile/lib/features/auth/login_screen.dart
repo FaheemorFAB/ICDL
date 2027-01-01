@@ -103,6 +103,19 @@ class _LoginScreenState extends State<LoginScreen> {
         actions: [
           IconButton(
             icon: Icon(
+              Icons.palette_outlined,
+              color: textSub,
+              size: 20,
+            ),
+            tooltip: 'Themes & Fonts',
+            onPressed: () => openAppearanceCustomizerSheet(
+              context,
+              isDarkMode: isDark,
+              onToggleLightDark: widget.onToggleTheme,
+            ),
+          ),
+          IconButton(
+            icon: Icon(
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               color: textSub,
               size: 20,
@@ -290,8 +303,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 return formSection;
               }
 
-              final panelBg = isDark ? const Color(0xFF0A2B21) : AppColors.forestGreen;
-              final panelBorder = isDark ? AppColors.darkBorder : const Color(0xFF1F6652);
+              final panelBg = AppColors.heroPanelBg(isDark);
+              final panelBorder = isDark
+                  ? AppColors.darkBorder
+                  : AppColors.lightPrimary.withValues(alpha: 0.45);
 
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

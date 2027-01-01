@@ -12,6 +12,7 @@ import '../../models/attendance_record.dart';
 import '../../models/campus.dart';
 import '../../models/timetable_entry.dart';
 import '../../models/user_profile.dart';
+import '../constants/campus_time.dart';
 import 'supabase_service.dart';
 import 'web_notification_stub.dart'
     if (dart.library.js_interop) 'web_notification_web.dart';
@@ -1637,7 +1638,7 @@ class NotificationService {
     if (status == AttendanceStatus.leave && !isPendingLeave) return;
 
     final checkInRaw = row['check_in_time']?.toString();
-    final checkInDt = checkInRaw != null ? DateTime.tryParse(checkInRaw)?.toLocal() : null;
+    final checkInDt = CampusTime.parseServerTimestamp(checkInRaw);
     final key = _attendanceKey(
       teacherId: teacherId,
       dateStr: todayKey,
@@ -1749,7 +1750,7 @@ class NotificationService {
     if (_seenAttendanceKeys.contains(dedupeKey)) return;
     _seenAttendanceKeys.add(dedupeKey);
 
-    final eventDt = DateTime.tryParse(stamp)?.toLocal() ?? DateTime.now();
+    final eventDt = CampusTime.parseServerTimestamp(stamp) ?? CampusTime.nowIst();
     final timeStr = _formatTime(eventDt);
     final teacherName = _resolveTeacherName(
       teacherId,
@@ -1875,11 +1876,6 @@ class NotificationService {
     return '${now.year}-$mm-$dd';
   }
 
-  static String _formatTime(DateTime dt) {
-    final local = dt.toLocal();
-    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final minute = local.minute.toString().padLeft(2, '0');
-    final amPm = local.hour >= 12 ? 'PM' : 'AM';
-    return '$hour12:$minute $amPm';
-  }
+  static String _formatTime(DateTime dt) =>
+      CampusTime.formatTime12(dt, padHour: false);
 }

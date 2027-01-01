@@ -11,7 +11,7 @@ class EditorialTokens {
   static const double cardRadius = 8.0;
   static const double mobileGutter = 20.0;
   static const double desktopGutter = 32.0;
-  static const List<String> serifFallback = ['Amiri', 'Georgia', 'Times New Roman', 'serif'];
+  static List<String> get serifFallback => AppColors.activeFont.displayFallback;
 
   static Color bg(bool isDark) => isDark ? AppColors.darkBackground : AppColors.lightBackground;
   static Color surface(bool isDark) => isDark ? AppColors.darkCard : AppColors.lightSurface;
@@ -34,9 +34,10 @@ class EditorialTokens {
     double letterSpacing = 0,
     double height = 1.25,
   }) {
+    final font = AppColors.activeFont;
     return TextStyle(
-      fontFamily: 'Amiri',
-      fontFamilyFallback: serifFallback,
+      fontFamily: font.displayFont,
+      fontFamilyFallback: font.displayFallback,
       fontSize: fontSize,
       height: height,
       fontWeight: fontWeight,
@@ -1476,4 +1477,344 @@ class EditorialRoleBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Interactive bottom sheet allowing staff, teachers, managers, and admins to
+/// switch between Light/Dark mode, 7 accessible themes, and 5 font pairings.
+Future<void> openAppearanceCustomizerSheet(
+  BuildContext context, {
+  required bool isDarkMode,
+  required VoidCallback onToggleLightDark,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => AnimatedBuilder(
+      animation: Listenable.merge([
+        AppColors.themeNotifier,
+        AppColors.fontNotifier,
+      ]),
+      builder: (sheetCtx, _) {
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark || isDarkMode;
+        final activeTheme = AppColors.activeTheme;
+        final activeFont = AppColors.activeFont;
+        final sheetBg = EditorialTokens.surface(isDark);
+        final mutedBg = EditorialTokens.surfaceMuted(isDark);
+        final border = EditorialTokens.border(isDark);
+        final textDark = EditorialTokens.text(isDark);
+        final textSub = EditorialTokens.subText(isDark);
+        final primary = EditorialTokens.primary(isDark);
+        final mq = MediaQuery.of(sheetCtx);
+        final maxHeight = (mq.size.height * 0.88).clamp(360.0, 820.0);
+
+        return Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            border: Border(top: BorderSide(color: border)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 12, 8),
+                    child: Column(
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: border,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Themes & Typography',
+                                    style: EditorialTokens.serifDisplay(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w700,
+                                      color: textDark,
+                                    ),
+                                  ),
+                                  Text(
+                                    '7 accessible palettes · 5 curated font pairings',
+                                    style: TextStyle(fontSize: 12.5, color: textSub),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(sheetCtx),
+                              icon: Icon(Icons.close_rounded, color: textSub, size: 20),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+                      child: Center(
+                        heightFactor: 1.0,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Brightness toggle
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: mutedBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                                      color: primary,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            isDark ? 'Dark Mode Active' : 'Light Mode Active',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: textDark,
+                                            ),
+                                          ),
+                                          Text(
+                                            'All 7 palettes calibrate contrast automatically',
+                                            style: TextStyle(fontSize: 11.5, color: textSub),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    OutlinedButton(
+                                      onPressed: () {
+                                        onToggleLightDark();
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: textDark,
+                                        side: BorderSide(color: border),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        isDark ? 'Switch Light' : 'Switch Dark',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Text(
+                                'Color Theme (7 Palettes)',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              for (final theme in AppColors.allThemes) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: InkWell(
+                                    onTap: () => AppColors.setColorTheme(theme),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                      decoration: BoxDecoration(
+                                        color: activeTheme.id == theme.id
+                                            ? primary.withValues(alpha: isDark ? 0.14 : 0.08)
+                                            : sheetBg,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: activeTheme.id == theme.id ? primary : border,
+                                          width: activeTheme.id == theme.id ? 1.5 : 1.0,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          // Preview swatch box showing background + accent contrast
+                                          Container(
+                                            width: 44,
+                                            height: 36,
+                                            decoration: BoxDecoration(
+                                              color: isDark ? theme.darkBackground : theme.lightBackground,
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: isDark ? theme.darkBorderBright : theme.lightBorder,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Text(
+                                                  'Aa',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: isDark ? theme.darkTextPrimary : theme.lightTextPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 3),
+                                                Container(
+                                                  width: 8,
+                                                  height: 16,
+                                                  decoration: BoxDecoration(
+                                                    color: isDark ? theme.darkPrimary : theme.lightPrimary,
+                                                    borderRadius: BorderRadius.circular(2),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  theme.name,
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: textDark,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 1),
+                                                Text(
+                                                  theme.subtitle,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(fontSize: 11.5, color: textSub),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            activeTheme.id == theme.id
+                                                ? Icons.check_circle_rounded
+                                                : Icons.radio_button_unchecked_rounded,
+                                            color: activeTheme.id == theme.id ? primary : textSub,
+                                            size: 20,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Text(
+                                'Font Pairing (5 Styles)',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              for (final fp in AppColors.fontPresets) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: InkWell(
+                                    onTap: () => AppColors.setFontPreset(fp),
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                      decoration: BoxDecoration(
+                                        color: activeFont.id == fp.id
+                                            ? primary.withValues(alpha: isDark ? 0.14 : 0.08)
+                                            : sheetBg,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: activeFont.id == fp.id ? primary : border,
+                                          width: activeFont.id == fp.id ? 1.5 : 1.0,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  fp.name,
+                                                  style: TextStyle(
+                                                    fontFamily: fp.displayFont,
+                                                    fontFamilyFallback: fp.displayFallback,
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: textDark,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  fp.subtitle,
+                                                  style: TextStyle(
+                                                    fontFamily: fp.bodyFont,
+                                                    fontFamilyFallback: fp.bodyFallback,
+                                                    fontSize: 12,
+                                                    color: textSub,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            activeFont.id == fp.id
+                                                ? Icons.check_circle_rounded
+                                                : Icons.radio_button_unchecked_rounded,
+                                            color: activeFont.id == fp.id ? primary : textSub,
+                                            size: 20,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

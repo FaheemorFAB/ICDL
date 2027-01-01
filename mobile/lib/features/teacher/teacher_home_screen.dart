@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/campus_time.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/supabase_service.dart';
@@ -16,6 +17,7 @@ import '../../models/campus.dart';
 import '../../models/class_attendance_record.dart';
 import '../../models/timetable_entry.dart';
 import '../../models/user_profile.dart';
+import '../../widgets/attendance_charts.dart';
 
 enum ClassShiftPhase {
   leave,
@@ -90,13 +92,7 @@ class TeacherHomeScreen extends StatefulWidget {
     final endMins = endHm != null ? (endHm.hour * 60 + endHm.minute) : (startMins + 90);
     final nowMins = now.hour * 60 + now.minute;
 
-    String fmtDt(DateTime dt) {
-      final l = dt.toLocal();
-      final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
-      final m = l.minute.toString().padLeft(2, '0');
-      final ap = l.hour >= 12 ? 'PM' : 'AM';
-      return '$h:$m $ap';
-    }
+    String fmtDt(DateTime dt) => CampusTime.formatTime12(dt, padHour: false);
 
     String fmtMins(int total) {
       final clamped = total.clamp(0, 1439);
@@ -107,8 +103,20 @@ class TeacherHomeScreen extends StatefulWidget {
       return '$h:$m $ap';
     }
 
-    final checkInText = record?.checkInTime != null ? fmtDt(record!.checkInTime!) : null;
-    final checkOutText = record?.checkOutTime != null ? fmtDt(record!.checkOutTime!) : null;
+    final checkInText = record?.checkInTime != null &&
+            CampusTime.isPlausibleOverrideClock(
+              record!.checkInTime!,
+              isAdminOverride: record.isAdminOverride,
+            )
+        ? fmtDt(record.checkInTime!)
+        : null;
+    final checkOutText = record?.checkOutTime != null &&
+            CampusTime.isPlausibleOverrideClock(
+              record!.checkOutTime!,
+              isAdminOverride: record.isAdminOverride,
+            )
+        ? fmtDt(record.checkOutTime!)
+        : null;
 
     final bool slotPendingLeave = record?.isLeavePending == true;
     final bool slotApprovedLeave = isOnLeaveToday || record?.isLeaveApproved == true;
@@ -273,8 +281,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   bool _didPromptGpsOnBoot = false;
   bool _didPromptPermissionsOnBoot = false;
 
-  int _selectedTabIndex = 0; // 0 = Today, 1 = Schedule, 2 = History
+  int _selectedTabIndex = 0; // 0 = Today, 1 = Schedule, 2 = Performance
   int? _selectedWeekDay;
+  int _perfWindowDays = 30;
+  String _perfActivityFilter = 'All';
 
   DateTime get _clockNow => widget.clockNowOverride ?? DateTime.now();
 
@@ -941,7 +951,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         final existing = _todayClassAttendanceMap[slot.entry.id];
         final rawServerIn = res['check_in_time']?.toString();
         final verifiedIn =
-            (rawServerIn != null ? DateTime.tryParse(rawServerIn)?.toLocal() : null) ??
+            CampusTime.parseServerTimestamp(rawServerIn) ??
                 existing?.checkInTime ??
                 now;
 
@@ -1460,6 +1470,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       builder: (context, constraints) {
         final isDesktop = constraints.maxWidth >= 880;
         final isTablet = constraints.maxWidth >= 600 && constraints.maxWidth < 880;
+        final isCompact = constraints.maxWidth < 380;
         final shellMaxWidth = isDesktop
             ? 940.0
             : (isTablet ? 680.0 : math.min(constraints.maxWidth, 540.0));
@@ -1473,7 +1484,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
             const SizedBox(width: 6),
             _buildDesktopNavTab('Schedule', 1, isDark, brandColor, textDark, textMuted),
             const SizedBox(width: 6),
-            _buildDesktopNavTab('History', 2, isDark, brandColor, textDark, textMuted),
+            _buildDesktopNavTab('Performance', 2, isDark, brandColor, textDark, textMuted),
           ],
         );
 
@@ -1519,7 +1530,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                       destinations: const [
                         EditorialNavDestination(icon: Icons.home_outlined, label: 'Today'),
                         EditorialNavDestination(icon: Icons.calendar_today_outlined, label: 'Schedule'),
-                        EditorialNavDestination(icon: Icons.history_rounded, label: 'History'),
+                        EditorialNavDestination(icon: Icons.insights_rounded, label: 'Performance'),
                       ],
                     ),
                   ),
@@ -1615,6 +1626,25 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                               );
                             },
                           ),
+                          if (!isCompact)
+                            IconButton(
+                              icon: Icon(
+                                Icons.palette_outlined,
+                                size: 21,
+                                color: textSub,
+                              ),
+                              tooltip: 'Themes & Fonts',
+                              style: IconButton.styleFrom(
+                                minimumSize: const Size(40, 40),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              ),
+                              onPressed: () => openAppearanceCustomizerSheet(
+                                context,
+                                isDarkMode: isDark,
+                                onToggleLightDark: widget.onToggleTheme,
+                              ),
+                            ),
                           IconButton(
                             icon: Icon(
                               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
@@ -1759,8 +1789,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
                 const SizedBox(height: 4),
                 _buildDrawerNavItem(
                   isDark: isDark,
-                  icon: Icons.history_rounded,
-                  label: 'History',
+                  icon: Icons.insights_rounded,
+                  label: 'Performance',
                   index: 2,
                   badge: '${_classHistory.isNotEmpty ? _classHistory.length : _history.length}',
                 ),
@@ -1768,29 +1798,48 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: _teacherDrawerBtn(
-                    isDark: isDark,
-                    icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                    label: isDark ? 'Light' : 'Dark',
-                    onTap: widget.onToggleTheme,
-                  ),
+                _teacherDrawerBtn(
+                  isDark: isDark,
+                  icon: Icons.palette_outlined,
+                  label: 'Themes & Fonts',
+                  onTap: () {
+                    Navigator.pop(context);
+                    openAppearanceCustomizerSheet(
+                      context,
+                      isDarkMode: isDark,
+                      onToggleLightDark: widget.onToggleTheme,
+                    );
+                  },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _teacherDrawerBtn(
-                    isDark: isDark,
-                    icon: Icons.logout_rounded,
-                    label: 'Sign Out',
-                    onTap: () {
-                      Navigator.pop(context);
-                      _confirmSignOut();
-                    },
-                    isDestructive: true,
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _teacherDrawerBtn(
+                        isDark: isDark,
+                        icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                        label: isDark ? 'Light' : 'Dark',
+                        onTap: widget.onToggleTheme,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _teacherDrawerBtn(
+                        isDark: isDark,
+                        icon: Icons.logout_rounded,
+                        label: 'Sign Out',
+                        onTap: () {
+                          Navigator.pop(context);
+                          _confirmSignOut();
+                        },
+                        isDestructive: true,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1868,7 +1917,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       case 1:
         return _buildScheduleView(isDark, textDark, textSub, textMuted);
       case 2:
-        return _buildHistoryView(isDark, textDark, textSub, textMuted);
+        return _buildPerformanceDashboardView(isDark, textDark, textSub, textMuted);
       default:
         return _buildDashboardView(isDesktop, isDark, textDark, textSub, textMuted);
     }
@@ -2688,7 +2737,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     Color textSub,
     Color textMuted,
   ) {
-    final cardBg = isDark ? const Color(0xFF134A3A) : AppColors.lightCard;
+    final cardBg = AppColors.archSurface(isDark);
     final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
     final brand = isDark ? AppColors.darkPrimary : AppColors.lightPrimary;
     final amber = isDark ? AppColors.leaveDark : AppColors.leave;
@@ -3029,7 +3078,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   String _format24Time(DateTime dt) {
-    final local = dt.toLocal();
+    final local = CampusTime.toCampusIst(dt);
     return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
@@ -3146,12 +3195,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     );
   }
 
-  String _formatReminderClock(DateTime dt) {
-    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final mm = dt.minute.toString().padLeft(2, '0');
-    final ap = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h12:$mm $ap';
-  }
+  String _formatReminderClock(DateTime dt) =>
+      CampusTime.formatTime12(dt, padHour: false);
 
   void _openShiftDetailSheet(
     TimetableEntry entry, {
@@ -3490,48 +3535,497 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 2: FULL HISTORY SCREEN (PER-SHIFT CHECK-IN & CHECK-OUT + LEGACY DAILY)
+  // VIEW 2: TEACHER PERFORMANCE DASHBOARD (STATS, BREAKDOWN, TIMELINE & LOG)
   // ---------------------------------------------------------------------------
-  Widget _buildHistoryView(bool isDark, Color textDark, Color textSub, Color textMuted) {
+  Widget _buildPerformanceDashboardView(
+    bool isDark,
+    Color textDark,
+    Color textSub,
+    Color textMuted,
+  ) {
     final cardBg = isDark ? AppColors.darkCard : AppColors.lightCard;
     final cardBorder = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final brand = EditorialTokens.primary(isDark);
+    final presentCol = isDark ? AppColors.presentDark : AppColors.present;
+    final leaveCol = isDark ? AppColors.leaveDark : AppColors.leave;
+    final absentCol = isDark ? AppColors.absentDark : AppColors.absent;
+    final goldCol = EditorialTokens.gold(isDark);
     final now = _clockNow;
+    final todayDay = DateTime(now.year, now.month, now.day);
+    final cutoffDay = todayDay.subtract(Duration(days: _perfWindowDays - 1));
 
     String dateKey(DateTime d) =>
         '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-    final shiftDateKeys = _classHistory.map((c) => dateKey(c.date)).toSet();
+    // Combine historical class records with any today shift records without duplicating
+    final Map<String, ClassAttendanceRecord> mergedClassMap = {};
+    for (final c in _classHistory) {
+      mergedClassMap['${c.timetableEntryId}::${dateKey(c.date)}'] = c;
+    }
+    for (final c in _todayClassesAttendance) {
+      mergedClassMap['${c.timetableEntryId}::${dateKey(c.date)}'] = c;
+    }
+    final allClassRecords = mergedClassMap.values.toList();
+
+    final windowedClasses = allClassRecords.where((c) {
+      final d = DateTime(c.date.year, c.date.month, c.date.day);
+      return !d.isBefore(cutoffDay) && !d.isAfter(todayDay);
+    }).toList();
+
+    final windowedDaily = _history.where((r) {
+      final d = DateTime(r.date.year, r.date.month, r.date.day);
+      return !d.isBefore(cutoffDay) && !d.isAfter(todayDay);
+    }).toList();
+
+    // Compute headline stats from shift records (with legacy daily fallback)
+    int presentCount = 0;
+    int onTimeCount = 0;
+    int lateCount = 0;
+    int leaveCount = 0;
+    int missedCount = 0;
+    int flaggedCount = 0;
+
+    if (windowedClasses.isNotEmpty) {
+      for (final c in windowedClasses) {
+        if (c.isPresent || (c.isCheckedIn && !c.isFlaggedShift)) {
+          presentCount++;
+          if (c.arrivalStatus == ClassArrivalStatus.late) {
+            lateCount++;
+          } else {
+            onTimeCount++;
+          }
+        } else if (c.isLeaveApproved) {
+          leaveCount++;
+        } else if (c.isFlaggedShift) {
+          flaggedCount++;
+          missedCount++;
+        } else if (!c.isLeavePending) {
+          missedCount++;
+        }
+      }
+    } else if (windowedDaily.isNotEmpty) {
+      for (final r in windowedDaily) {
+        if (r.status == AttendanceStatus.present) {
+          presentCount++;
+          onTimeCount++;
+        } else if (r.status == AttendanceStatus.leave) {
+          leaveCount++;
+        } else if (!r.isLeavePending) {
+          missedCount++;
+        }
+      }
+    }
+
+    final int evaluatedDenom = presentCount + missedCount;
+    final int completionPct = evaluatedDenom > 0
+        ? ((presentCount * 100) / evaluatedDenom).round()
+        : 0;
+    final int punctualityPct = presentCount > 0
+        ? ((onTimeCount * 100) / presentCount).round()
+        : 0;
+
+    // Calculate consecutive working days streak (chronological latest -> backward)
+    final Map<String, bool> dayPresentMap = {};
+    for (final c in allClassRecords) {
+      final k = dateKey(c.date);
+      final ok = c.isPresent || (c.isCheckedIn && !c.isFlaggedShift);
+      dayPresentMap[k] = (dayPresentMap[k] ?? false) || ok;
+    }
+    for (final d in _history) {
+      final k = dateKey(d.date);
+      if (d.status == AttendanceStatus.present) {
+        dayPresentMap[k] = true;
+      } else if (d.status == AttendanceStatus.absent && !dayPresentMap.containsKey(k)) {
+        dayPresentMap[k] = false;
+      }
+    }
+    final sortedDays = dayPresentMap.keys.toList()..sort((a, b) => b.compareTo(a));
+    int streakDays = 0;
+    for (final dk in sortedDays) {
+      if (dayPresentMap[dk] == true) {
+        streakDays++;
+      } else {
+        break;
+      }
+    }
+
+    // Group per-shift performance stats cleanly
+    final Map<String, _PerfShiftBucket> shiftBuckets = {};
+    for (final c in windowedClasses) {
+      final preset = StandardShiftSpec.matchName(c.scheduledStart, c.scheduledEnd);
+      final slotTag = preset != null
+          ? '$preset · ${c.scheduledStart}–${c.scheduledEnd}'
+          : '${c.scheduledStart}–${c.scheduledEnd}';
+      final key = '${c.subjectName}|$slotTag';
+      final b = shiftBuckets.putIfAbsent(
+        key,
+        () => _PerfShiftBucket(
+          subject: c.subjectName,
+          slotLabel: slotTag,
+          startMinutes: c.scheduledStartMinutes,
+        ),
+      );
+      if (c.isPresent || (c.isCheckedIn && !c.isFlaggedShift)) {
+        b.present++;
+        if (c.arrivalStatus == ClassArrivalStatus.late) {
+          b.late++;
+        } else {
+          b.onTime++;
+        }
+      } else if (c.isLeaveApproved) {
+        b.leave++;
+      } else if (!c.isLeavePending) {
+        b.missed++;
+      }
+    }
+    final shiftStatsList = shiftBuckets.values.toList()
+      ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+
+    // Build daily summary timeline feed for AttendanceAnalyticsPanel when only classHistory exists
+    final List<TeacherAttendanceRecord> chartRecords;
+    if (_history.isNotEmpty) {
+      chartRecords = _history;
+    } else {
+      final Map<String, List<ClassAttendanceRecord>> byDateCls = {};
+      for (final c in allClassRecords) {
+        byDateCls.putIfAbsent(dateKey(c.date), () => []).add(c);
+      }
+      chartRecords = byDateCls.entries.map((e) {
+        final list = e.value;
+        final d = DateTime(list.first.date.year, list.first.date.month, list.first.date.day);
+        return SupabaseService.resolveDailyRecordWithShifts(
+          teacherId: _currentTeacher.id,
+          teacherName: _currentTeacher.fullName,
+          teacherIssuedId: _currentTeacher.issuedId ?? '',
+          assignedClasses: _currentTeacher.assignedClasses,
+          date: d,
+          teacherTimetable: _timetable,
+          dayClassRecords: list,
+        );
+      }).toList();
+    }
+
+    // Combined activity timeline rows (for detailed shift & leave inspection)
+    final shiftDateKeys = allClassRecords.map((c) => dateKey(c.date)).toSet();
     final combinedRows = <_HistoryTimelineItem>[
-      ..._classHistory.map((c) => _HistoryTimelineItem.shift(c)),
+      ...allClassRecords.map((c) => _HistoryTimelineItem.shift(c)),
       ..._history
           .where((d) => !shiftDateKeys.contains(dateKey(d.date)))
           .map((d) => _HistoryTimelineItem.daily(d)),
     ]..sort((a, b) => b.date.compareTo(a.date));
 
+    final filteredRows = combinedRows.where((item) {
+      if (_perfActivityFilter == 'All') return true;
+      final cls = item.shift;
+      if (cls != null) {
+        if (_perfActivityFilter == 'Present') {
+          return cls.isPresent || (cls.isCheckedIn && !cls.isFlaggedShift);
+        }
+        if (_perfActivityFilter == 'Late') {
+          return (cls.isPresent || cls.isCheckedIn) &&
+              cls.arrivalStatus == ClassArrivalStatus.late;
+        }
+        if (_perfActivityFilter == 'Leave') return cls.hasActiveLeave;
+        if (_perfActivityFilter == 'Missed') {
+          return cls.isFlaggedShift ||
+              (!cls.isPresent && !cls.isCheckedIn && !cls.hasActiveLeave);
+        }
+      } else if (item.daily != null) {
+        final d = item.daily!;
+        if (_perfActivityFilter == 'Present') return d.status == AttendanceStatus.present;
+        if (_perfActivityFilter == 'Late') return false;
+        if (_perfActivityFilter == 'Leave') {
+          return d.status == AttendanceStatus.leave || d.isLeavePending;
+        }
+        if (_perfActivityFilter == 'Missed') {
+          return d.status == AttendanceStatus.absent && !d.isLeavePending;
+        }
+      }
+      return true;
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 10),
+          padding: const EdgeInsets.only(top: 10, bottom: 12),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Performance',
+                    style: EditorialTokens.serifDisplay(
+                      fontSize: 24,
+                      color: textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Last $_perfWindowDays days · Attendance & punctuality',
+                    style: TextStyle(fontSize: 12.5, color: textMuted),
+                  ),
+                ],
+              ),
+              EditorialFilterTabs<int>(
+                selected: _perfWindowDays,
+                onChanged: (d) => setState(() => _perfWindowDays = d),
+                isDark: isDark,
+                options: const [
+                  EditorialFilterOption(7, '7D'),
+                  EditorialFilterOption(14, '14D'),
+                  EditorialFilterOption(30, '30D'),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        // KPI Summary Strip
+        EditorialEntrance(
+          index: 0,
+          child: EditorialSummaryMetric(
+            isDark: isDark,
+            items: [
+              EditorialMetricItem(
+                label: 'Completion',
+                value: '$completionPct%',
+                valueColor: completionPct >= 80 ? presentCol : (completionPct >= 50 ? goldCol : absentCol),
+                icon: Icons.verified_outlined,
+              ),
+              EditorialMetricItem(
+                label: 'On-Time',
+                value: presentCount > 0 ? '$punctualityPct%' : '--',
+                valueColor: presentCount > 0 ? brand : textDark,
+                icon: Icons.schedule_rounded,
+              ),
+              EditorialMetricItem(
+                label: 'Present',
+                value: evaluatedDenom > 0 ? '$presentCount/$evaluatedDenom' : '$presentCount',
+                valueColor: presentCol,
+              ),
+              EditorialMetricItem(
+                label: 'Leaves',
+                value: '$leaveCount',
+                valueColor: leaveCount > 0 ? leaveCol : textDark,
+              ),
+              EditorialMetricItem(
+                label: 'Streak',
+                value: '${streakDays}d',
+                valueColor: streakDays > 0 ? goldCol : textDark,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Punctuality & Attendance Breakdown Strip (when shift data exists)
+        if (presentCount > 0 || missedCount > 0 || leaveCount > 0) ...[
+          EditorialEntrance(
+            index: 1,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Arrival & Completion',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
+                      ),
+                      Text(
+                        '$onTimeCount on-time · $lateCount late${flaggedCount > 0 ? " · $flaggedCount flagged" : ""}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: textSub,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      height: 8,
+                      child: Row(
+                        children: [
+                          if (onTimeCount > 0)
+                            Expanded(flex: onTimeCount, child: ColoredBox(color: presentCol)),
+                          if (lateCount > 0)
+                            Expanded(flex: lateCount, child: ColoredBox(color: goldCol)),
+                          if (leaveCount > 0)
+                            Expanded(flex: leaveCount, child: ColoredBox(color: leaveCol)),
+                          if (missedCount > 0)
+                            Expanded(flex: missedCount, child: ColoredBox(color: absentCol)),
+                          if (onTimeCount + lateCount + leaveCount + missedCount == 0)
+                            Expanded(child: ColoredBox(color: cardBorder)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    children: [
+                      _perfLegendChip('On-Time ($onTimeCount)', presentCol, textSub),
+                      _perfLegendChip('Late ($lateCount)', goldCol, textSub),
+                      _perfLegendChip('Leave ($leaveCount)', leaveCol, textSub),
+                      _perfLegendChip('Missed ($missedCount)', absentCol, textSub),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // Per-Shift Completion Breakdown
+        if (shiftStatsList.isNotEmpty) ...[
+          EditorialEntrance(
+            index: 2,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'By Shift',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
+                  ),
+                  const SizedBox(height: 12),
+                  for (int i = 0; i < shiftStatsList.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    Builder(
+                      builder: (_) {
+                        final s = shiftStatsList[i];
+                        final denom = s.present + s.missed;
+                        final pct = denom > 0 ? ((s.present * 100) / denom).round() : (s.leave > 0 ? 100 : 0);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${s.subject} · ${s.slotLabel}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textDark),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  denom > 0 ? '${s.present}/$denom ($pct%)' : '${s.leave} leave',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: pct >= 80 ? presentCol : (pct >= 50 ? goldCol : absentCol),
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: LinearProgressIndicator(
+                                minHeight: 6,
+                                value: denom > 0 ? (s.present / denom).clamp(0.0, 1.0) : 1.0,
+                                backgroundColor: cardBorder.withValues(alpha: 0.5),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  denom > 0 ? (pct >= 80 ? presentCol : (pct >= 50 ? goldCol : absentCol)) : leaveCol,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${s.onTime} on-time · ${s.late} late · ${s.leave} leave · ${s.missed} missed',
+                              style: TextStyle(fontSize: 11.5, color: textMuted),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
+        // Interactive Attendance Overview & Timeline Chart
+        if (chartRecords.isNotEmpty) ...[
+          EditorialEntrance(
+            index: 3,
+            child: AttendanceAnalyticsPanel(
+              records: chartRecords,
+              windowDays: _perfWindowDays,
+              onWindowChanged: (d) => setState(() => _perfWindowDays = d),
+              isDarkMode: isDark,
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        // Recent Shift Activity Log
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  'History',
-                  style: EditorialTokens.serifDisplay(
-                    fontSize: 22,
-                    color: textDark,
-                  ),
+                  'Shift Log',
+                  style: EditorialTokens.serifDisplay(fontSize: 18, color: textDark),
                 ),
               ),
               if (combinedRows.isNotEmpty)
                 Text(
-                  '${combinedRows.length} entries · Last 30 days',
+                  '${filteredRows.length} / ${combinedRows.length}',
                   style: TextStyle(fontSize: 12, color: textMuted),
                 ),
             ],
           ),
         ),
+        if (combinedRows.isNotEmpty) ...[
+          EditorialFilterTabs<String>(
+            selected: _perfActivityFilter,
+            onChanged: (v) => setState(() => _perfActivityFilter = v),
+            isDark: isDark,
+            options: const [
+              EditorialFilterOption('All', 'All'),
+              EditorialFilterOption('Present', 'Present'),
+              EditorialFilterOption('Late', 'Late'),
+              EditorialFilterOption('Leave', 'Leave'),
+              EditorialFilterOption('Missed', 'Missed'),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         if (combinedRows.isEmpty)
           EditorialEntrance(
             index: 0,
@@ -3548,9 +4042,11 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               ),
             ),
           )
+        else if (filteredRows.isEmpty)
+          EditorialEmptyState(title: 'No matching shifts for $_perfActivityFilter', isDark: isDark)
         else
           EditorialEntrance(
-            index: 0,
+            index: 4,
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
@@ -3561,37 +4057,48 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
               child: ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: combinedRows.length,
+                itemCount: filteredRows.length,
                 separatorBuilder: (_, _) => Divider(height: 1, color: cardBorder),
                 itemBuilder: (_, idx) {
-                  final item = combinedRows[idx];
+                  final item = filteredRows[idx];
                   final isTodayRec = item.date.year == now.year &&
                       item.date.month == now.month &&
                       item.date.day == now.day;
-                  return EditorialEntrance(
-                    index: idx,
-                    slideOffsetY: 6,
-                    child: item.shift != null
-                        ? _buildShiftHistoryRow(
-                            item.shift!,
-                            isDark,
-                            textDark,
-                            textSub,
-                            textMuted,
-                            highlight: isTodayRec,
-                          )
-                        : _buildHistoryRow(
-                            item.daily!,
-                            isDark,
-                            textDark,
-                            textMuted,
-                            highlight: isTodayRec,
-                          ),
-                  );
+                  return item.shift != null
+                      ? _buildShiftHistoryRow(
+                          item.shift!,
+                          isDark,
+                          textDark,
+                          textSub,
+                          textMuted,
+                          highlight: isTodayRec,
+                        )
+                      : _buildHistoryRow(
+                          item.daily!,
+                          isDark,
+                          textDark,
+                          textMuted,
+                          highlight: isTodayRec,
+                        );
                 },
               ),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _perfLegendChip(String label, Color dotCol, Color textCol) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: dotCol, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textCol)),
       ],
     );
   }
@@ -3609,8 +4116,18 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final dd = weekdays[(rec.date.weekday - 1).clamp(0, 6)];
     final dm = '${rec.date.day} ${months[(rec.date.month - 1).clamp(0, 11)]}';
 
-    final inStr = rec.checkInTime != null ? _format12Time(rec.checkInTime!) : '--';
-    final outStr = rec.checkOutTime != null ? _format12Time(rec.checkOutTime!) : null;
+    final hasValidIn = rec.checkInTime != null &&
+        CampusTime.isPlausibleOverrideClock(
+          rec.checkInTime!,
+          isAdminOverride: rec.isAdminOverride,
+        );
+    final hasValidOut = rec.checkOutTime != null &&
+        CampusTime.isPlausibleOverrideClock(
+          rec.checkOutTime!,
+          isAdminOverride: rec.isAdminOverride,
+        );
+    final inStr = hasValidIn ? _format12Time(rec.checkInTime!) : (rec.isAdminOverride && rec.isPresent ? 'Admin' : '--');
+    final outStr = hasValidOut ? _format12Time(rec.checkOutTime!) : null;
 
     final String statusWord;
     final Color statusColor;
@@ -3710,13 +4227,8 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     );
   }
 
-  String _format12Time(DateTime dt) {
-    final l = dt.toLocal();
-    final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
-    final m = l.minute.toString().padLeft(2, '0');
-    final ap = l.hour >= 12 ? 'PM' : 'AM';
-    return '$h:$m $ap';
-  }
+  String _format12Time(DateTime dt) =>
+      CampusTime.formatTime12(dt, padHour: false);
 
   Widget _buildHistoryRow(
     TeacherAttendanceRecord rec,
@@ -3739,7 +4251,13 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
       title = rec.shiftFractionLabel != null
           ? 'Checked in · ${rec.shiftFractionLabel}'
           : 'Checked in';
-      subtitle = rec.checkInTime != null ? _format24Time(rec.checkInTime!) : '';
+      subtitle = rec.checkInTime != null &&
+              CampusTime.isPlausibleOverrideClock(
+                rec.checkInTime!,
+                isAdminOverride: rec.isLockedByAdmin,
+              )
+          ? _format24Time(rec.checkInTime!)
+          : (rec.overrideReasonText ?? '');
       statusWord = rec.shiftFractionLabel != null
           ? 'Present · ${rec.shiftFractionLabel}'
           : 'Present';
@@ -4668,11 +5186,24 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     );
   }
 
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final period = dt.hour >= 12 ? 'PM' : 'AM';
-    return '${hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $period';
-  }
+  String _formatTime(DateTime dt) => CampusTime.formatTime12(dt);
+}
+
+class _PerfShiftBucket {
+  final String subject;
+  final String slotLabel;
+  final int startMinutes;
+  int present = 0;
+  int onTime = 0;
+  int late = 0;
+  int leave = 0;
+  int missed = 0;
+
+  _PerfShiftBucket({
+    required this.subject,
+    required this.slotLabel,
+    required this.startMinutes,
+  });
 }
 
 class _HistoryTimelineItem {

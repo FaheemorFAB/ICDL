@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/campus_time.dart';
 import '../../core/services/excel_export_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/notification_service.dart';
@@ -31,6 +32,166 @@ class AdminHomeScreen extends StatefulWidget {
     required this.isDarkMode,
     required this.onToggleTheme,
   });
+
+  /// Computes exact integer per-shift attendance totals for [date] by counting
+  /// how many people assigned to each shift are Present, On Leave, or Absent.
+  /// Never uses fractional decimals.
+  static ShiftDayStats computeShiftDayStats({
+    required DateTime date,
+    required List<UserProfile> teachers,
+    required List<TimetableEntry> timetable,
+    required List<ClassAttendanceRecord> classRecords,
+    required List<TeacherAttendanceRecord> dailyRecords,
+    DateTime? todayOverride,
+  }) {
+    final now = todayOverride ?? DateTime.now();
+    final todayDay = DateTime(now.year, now.month, now.day);
+    final targetDay = DateTime(date.year, date.month, date.day);
+
+    final teacherById = {for (final t in teachers) t.id: t};
+    final dailyByTeacher = {for (final r in dailyRecords) r.teacherId: r};
+
+    final Map<String, ClassAttendanceRecord> classBySlotAndTeacher = {};
+    for (final c in classRecords) {
+      final slotKey = c.timetableEntryId.isNotEmpty ? c.timetableEntryId : c.id;
+      classBySlotAndTeacher['${c.teacherId}::$slotKey'] = c;
+    }
+
+    final Set<String> accountedKeys = {};
+    final Map<String, _MutableShiftGroup> groups = {};
+
+    void recordSlot({
+      required String startTime,
+      required String endTime,
+      required String fallbackTitle,
+      required int statusBucket, // 0=present, 1=leave, 2=absent
+    }) {
+      final presetName = StandardShiftSpec.matchName(startTime, endTime);
+      final label = presetName ?? fallbackTitle;
+      final key = '${startTime.trim().toUpperCase()}|${endTime.trim().toUpperCase()}|$label';
+      final g = groups.putIfAbsent(
+        key,
+        () => _MutableShiftGroup(
+          name: label,
+          startTime: startTime,
+          endTime: endTime,
+          startMinutes: StandardShiftSpec.parseTimeMinutes(startTime) ?? 1440,
+        ),
+      );
+      if (statusBucket == 0) {
+        g.present++;
+      } else if (statusBucket == 1) {
+        g.leave++;
+      } else {
+        g.absent++;
+      }
+    }
+
+    int classifySlot({
+      required ClassAttendanceRecord? ca,
+      required TeacherAttendanceRecord? ta,
+    }) {
+      if ((ca != null && (ca.isPresent || (ca.isCheckedIn && !ca.isFlaggedShift))) ||
+          (ca == null && ta?.isLockedByAdmin == true && ta?.status == AttendanceStatus.present)) {
+        return 0; // Present
+      }
+      if ((ca != null && ca.isLeaveApproved) ||
+          (ta != null && ta.status == AttendanceStatus.leave)) {
+        return 1; // Leave
+      }
+      return 2; // Absent (includes unmarked, incomplete/flagged, pending/declined leave)
+    }
+
+    // 1. Evaluate every scheduled shift assignment matching target weekday
+    for (final entry in timetable) {
+      final weekdays = NotificationService.parseWeekdays(entry.dayOfWeek);
+      if (!weekdays.contains(targetDay.weekday)) continue;
+
+      final teacher = teacherById[entry.teacherId];
+      final key = '${entry.teacherId}::${entry.id}';
+      final ca = classBySlotAndTeacher[key];
+      final ta = dailyByTeacher[entry.teacherId];
+
+      final includeTeacher = ca != null ||
+          ta != null ||
+          (teacher != null &&
+              SupabaseService.shouldSynthesizeAbsentForDate(
+                teacher: teacher,
+                targetDate: targetDay,
+                today: todayDay,
+              ));
+      if (!includeTeacher) continue;
+
+      accountedKeys.add(key);
+      final bucket = classifySlot(ca: ca, ta: ta);
+      recordSlot(
+        startTime: entry.startTime,
+        endTime: entry.endTime,
+        fallbackTitle: '${entry.startTime}–${entry.endTime}',
+        statusBucket: bucket,
+      );
+    }
+
+    // 2. Include any ad-hoc/orphaned classRecords on targetDay not in timetable
+    for (final ca in classRecords) {
+      final slotKey = ca.timetableEntryId.isNotEmpty ? ca.timetableEntryId : ca.id;
+      final key = '${ca.teacherId}::$slotKey';
+      if (accountedKeys.contains(key)) continue;
+      accountedKeys.add(key);
+      final bucket = classifySlot(ca: ca, ta: dailyByTeacher[ca.teacherId]);
+      recordSlot(
+        startTime: ca.scheduledStart,
+        endTime: ca.scheduledEnd,
+        fallbackTitle: '${ca.scheduledStart}–${ca.scheduledEnd}',
+        statusBucket: bucket,
+      );
+    }
+
+    final sortedGroups = groups.values.toList()
+      ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+    final groupStats = sortedGroups
+        .map(
+          (g) => ShiftGroupStat(
+            name: g.name,
+            startTime: g.startTime,
+            endTime: g.endTime,
+            present: g.present,
+            leave: g.leave,
+            absent: g.absent,
+          ),
+        )
+        .toList();
+
+    final shiftPresent = groupStats.fold<int>(0, (s, g) => s + g.present);
+    final shiftLeave = groupStats.fold<int>(0, (s, g) => s + g.leave);
+    final shiftAbsent = groupStats.fold<int>(0, (s, g) => s + g.absent);
+    final shiftTotal = shiftPresent + shiftLeave + shiftAbsent;
+
+    if (shiftTotal > 0) {
+      return ShiftDayStats(
+        present: shiftPresent,
+        leave: shiftLeave,
+        absent: shiftAbsent,
+        total: shiftTotal,
+        usingShiftTotals: true,
+        groups: groupStats,
+      );
+    }
+
+    // Fallback when zero shifts are scheduled: pure integer staff headcount
+    final dailyPresent = dailyRecords.where((r) => r.status == AttendanceStatus.present).length;
+    final dailyLeave = dailyRecords.where((r) => r.status == AttendanceStatus.leave).length;
+    final dailyAbsent = dailyRecords.where((r) => r.status == AttendanceStatus.absent).length;
+    final dailyTotal = dailyPresent + dailyLeave + dailyAbsent;
+    return ShiftDayStats(
+      present: dailyPresent,
+      leave: dailyLeave,
+      absent: dailyAbsent,
+      total: dailyTotal,
+      usingShiftTotals: false,
+      groups: const [],
+    );
+  }
 
   @override
   State<AdminHomeScreen> createState() => _AdminHomeScreenState();
@@ -3384,6 +3545,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   );
                 },
               ),
+              if (constraints.maxWidth >= 400)
+                IconButton(
+                  icon: Icon(Icons.palette_outlined, size: 20, color: textSub),
+                  tooltip: 'Themes & Fonts',
+                  onPressed: () => openAppearanceCustomizerSheet(
+                    context,
+                    isDarkMode: isDark,
+                    onToggleLightDark: widget.onToggleTheme,
+                  ),
+                ),
               IconButton(
                 icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20, color: textSub),
                 tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
@@ -3713,6 +3884,24 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               children: [
                 Expanded(
                   child: _drawerActionBtn(
+                    icon: Icons.palette_outlined,
+                    label: 'Themes',
+                    isDark: isDark,
+                    textMuted: textMuted,
+                    border: border,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      openAppearanceCustomizerSheet(
+                        context,
+                        isDarkMode: isDark,
+                        onToggleLightDark: widget.onToggleTheme,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _drawerActionBtn(
                     icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
                     label: isDark ? 'Light' : 'Dark',
                     isDark: isDark,
@@ -3798,9 +3987,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final totalPendingLeaves = pendingShiftLeaves.length + pendingDailyLeaves.length;
     final approvedLeaveCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.leave).length;
     final absentCount = _dailyAttendance.where((r) => r.status == AttendanceStatus.absent).length;
-    final double presentFractionSum = _dailyAttendance.fold(0.0, (s, r) => s + r.presentFraction);
-    final double absentFractionSum = _dailyAttendance.fold(0.0, (s, r) => s + r.absentFraction);
     final flaggedClassCount = _dailyClassAttendance.where((c) => c.isFlaggedShift).length;
+
+    final shiftStats = AdminHomeScreen.computeShiftDayStats(
+      date: _selectedDate,
+      teachers: _teachers,
+      timetable: _timetable,
+      classRecords: _dailyClassAttendance,
+      dailyRecords: _dailyAttendance,
+    );
 
     final filteredClassShifts = _dailyClassAttendance.where((c) {
       if (_classShiftFilter == 'Flagged') return c.isFlaggedShift;
@@ -3839,13 +4034,103 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         final today = DateTime(now.year, now.month, now.day);
         final isTodayOrFuture = !_selectedDate.isBefore(today);
         final presentHighlight = EditorialTokens.present(isDark);
-        final dayAveragePct = _dailyAttendance.isEmpty
+        final dayAveragePct = shiftStats.total == 0
             ? 0
-            : ((presentFractionSum * 100) / _dailyAttendance.length).round();
+            : ((shiftStats.present * 100) / shiftStats.total).round();
 
         final recordsColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (shiftStats.groups.isNotEmpty) ...[
+              EditorialSectionHeading(
+                title: 'Shift Totals (${shiftStats.total} assigned)',
+                isDark: isDark,
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+                  border: Border.all(color: cardBorder),
+                ),
+                child: Column(
+                  children: [
+                    for (int idx = 0; idx < shiftStats.groups.length; idx++) ...[
+                      if (idx > 0) Divider(height: 1, color: cardBorder),
+                      Builder(
+                        builder: (_) {
+                          final g = shiftStats.groups[idx];
+                          final gTotal = g.total;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      g.name,
+                                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textDark),
+                                    ),
+                                    Text(
+                                      '${g.startTime} – ${g.endTime}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: textSub,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 14,
+                                  runSpacing: 4,
+                                  children: [
+                                    Text(
+                                      'Present ${g.present}/$gTotal',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: g.present > 0 ? presentHighlight : textSub,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                    Text(
+                                      'Leave ${g.leave}/$gTotal',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: g.leave > 0 ? warningColor : textSub,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                    Text(
+                                      'Absent ${g.absent}/$gTotal',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: g.absent > 0 ? dangerColor : textSub,
+                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+            ],
             if (totalPendingLeaves > 0) ...[
               EditorialSectionHeading(
                 title: 'Pending Leave Requests ($totalPendingLeaves)',
@@ -3958,8 +4243,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     final crColor = cr.hasActiveLeave
                         ? warningColor
                         : (markedOk ? EditorialTokens.present(isDark) : cr.status.color(isDark));
-                    final inStr = cr.checkInTime != null ? _formatTime(cr.checkInTime!) : '--';
-                    final outStr = cr.checkOutTime != null ? _formatTime(cr.checkOutTime!) : null;
+                    final validIn = cr.checkInTime != null &&
+                        CampusTime.isPlausibleOverrideClock(
+                          cr.checkInTime!,
+                          isAdminOverride: cr.isAdminOverride,
+                        );
+                    final validOut = cr.checkOutTime != null &&
+                        CampusTime.isPlausibleOverrideClock(
+                          cr.checkOutTime!,
+                          isAdminOverride: cr.isAdminOverride,
+                        );
+                    final inStr = validIn ? _formatTime(cr.checkInTime!) : (cr.isAdminOverride && cr.isPresent ? 'Admin' : '--');
+                    final outStr = validOut ? _formatTime(cr.checkOutTime!) : null;
                     final badgeText = cr.isFlaggedShift
                         ? 'Flagged'
                         : (cr.isLeavePending
@@ -4145,7 +4440,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     final isCompactRow = constraints.maxWidth < 640;
 
                     String? detailLine;
-                    if (rec.status == AttendanceStatus.present && rec.checkInTime != null) {
+                    if (rec.status == AttendanceStatus.present &&
+                        rec.checkInTime != null &&
+                        CampusTime.isPlausibleOverrideClock(
+                          rec.checkInTime!,
+                          isAdminOverride: rec.isLockedByAdmin,
+                        )) {
                       final timePart = _formatTime(rec.checkInTime!);
                       final distPart = rec.distanceMeters != null
                           ? ' · ${rec.distanceMeters!.toStringAsFixed(0)}m'
@@ -4276,10 +4576,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         );
 
         final donutCard = IslamicDonutArchCard(
-          present: presentFractionSum,
-          leave: approvedLeaveCount.toDouble(),
-          absent: absentFractionSum,
+          present: shiftStats.present,
+          leave: shiftStats.leave,
+          absent: shiftStats.absent,
           averagePct: dayAveragePct,
+          countNoun: shiftStats.usingShiftTotals ? 'shift assignments' : 'staff',
           isDarkMode: isDark,
         );
 
@@ -4328,27 +4629,27 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       isDark: isDark,
                       items: [
                         EditorialMetricItem(
-                          label: 'Total',
-                          value: '${_teachers.length}',
+                          label: shiftStats.usingShiftTotals ? 'Assigned' : 'Total',
+                          value: '${shiftStats.total}',
                           valueColor: textDark,
                           icon: Icons.people_outline_rounded,
                         ),
                         EditorialMetricItem(
                           label: 'Present',
-                          value: TeacherAttendanceRecord.formatFractionCount(presentFractionSum),
+                          value: shiftStats.total > 0 ? '${shiftStats.present}/${shiftStats.total}' : '0',
                           valueColor: presentHighlight,
                           icon: Icons.check_rounded,
                         ),
                         EditorialMetricItem(
                           label: 'On leave',
-                          value: '$approvedLeaveCount',
-                          valueColor: approvedLeaveCount > 0 ? warningColor : textDark,
+                          value: shiftStats.total > 0 ? '${shiftStats.leave}/${shiftStats.total}' : '0',
+                          valueColor: shiftStats.leave > 0 ? warningColor : textDark,
                           icon: Icons.event_available_outlined,
                         ),
                         EditorialMetricItem(
                           label: 'Absent',
-                          value: TeacherAttendanceRecord.formatFractionCount(absentFractionSum),
-                          valueColor: absentFractionSum > 0 ? dangerColor : textDark,
+                          value: shiftStats.total > 0 ? '${shiftStats.absent}/${shiftStats.total}' : '0',
+                          valueColor: shiftStats.absent > 0 ? dangerColor : textDark,
                           icon: Icons.close_rounded,
                         ),
                       ],
@@ -5299,7 +5600,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                         ),
                                       ),
                                       IconButton(
-                                        icon: const Icon(Icons.key_rounded, size: 17, color: AppColors.goldAccent),
+                                        icon: Icon(Icons.key_rounded, size: 17, color: AppColors.goldAccent),
                                         tooltip: 'Reset Password',
                                         onPressed: () => _openResetPasswordDialog(t),
                                       ),
@@ -5393,10 +5694,47 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final presentTotal = windowedHistory.where((r) => r.status == AttendanceStatus.present).length;
     final leaveTotal = windowedHistory.where((r) => r.status == AttendanceStatus.leave).length;
     final absentTotal = windowedHistory.where((r) => r.status == AttendanceStatus.absent).length;
-    final double presentFractionSum = windowedHistory.fold(0.0, (s, r) => s + r.presentFraction);
-    final double absentFractionSum = windowedHistory.fold(0.0, (s, r) => s + r.absentFraction);
     final recordedTotal = windowedHistory.length;
-    final ratePct = recordedTotal > 0 ? ((presentFractionSum / recordedTotal) * 100).round() : 0;
+
+    // Exact integer shift counts across all scheduled slots in the selected window
+    final teacherTimetable = selected != null
+        ? _timetable.where((t) => t.teacherId == selected.id).toList()
+        : const <TimetableEntry>[];
+    int totalShiftSlots = 0;
+    int presentShiftSlots = 0;
+    int leaveShiftSlots = 0;
+    int absentShiftSlots = 0;
+    for (final dayRec in windowedHistory) {
+      final dayKey = '${dayRec.date.year}-${dayRec.date.month}-${dayRec.date.day}';
+      final dayCls = shiftsByDate[dayKey] ?? const <ClassAttendanceRecord>[];
+      final scheduledIds = teacherTimetable
+          .where((t) => NotificationService.parseWeekdays(t.dayOfWeek).contains(dayRec.date.weekday))
+          .map((t) => t.id)
+          .toSet();
+      final byEntry = {
+        for (final c in dayCls) (c.timetableEntryId.isNotEmpty ? c.timetableEntryId : c.id): c
+      };
+      final keys = <String>{...scheduledIds, ...byEntry.keys};
+      for (final k in keys) {
+        totalShiftSlots++;
+        final c = byEntry[k];
+        if ((c != null && (c.isPresent || (c.isCheckedIn && !c.isFlaggedShift))) ||
+            (c == null && dayRec.isLockedByAdmin && dayRec.status == AttendanceStatus.present)) {
+          presentShiftSlots++;
+        } else if ((c != null && c.isLeaveApproved) ||
+            dayRec.status == AttendanceStatus.leave) {
+          leaveShiftSlots++;
+        } else {
+          absentShiftSlots++;
+        }
+      }
+    }
+    final bool useShiftCounts = totalShiftSlots > 0;
+    final int metricPresent = useShiftCounts ? presentShiftSlots : presentTotal;
+    final int metricLeave = useShiftCounts ? leaveShiftSlots : leaveTotal;
+    final int metricAbsent = useShiftCounts ? absentShiftSlots : absentTotal;
+    final int metricTotal = useShiftCounts ? totalShiftSlots : recordedTotal;
+    final ratePct = metricTotal > 0 ? ((metricPresent / metricTotal) * 100).round() : 0;
 
     final filtered = windowedHistory.where((r) {
       if (_recordFilter == 'Leaves') return r.status == AttendanceStatus.leave;
@@ -5488,13 +5826,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           items: [
                             EditorialMetricItem(
                               label: 'Present',
-                              value: TeacherAttendanceRecord.formatFractionCount(presentFractionSum),
+                              value: metricTotal > 0 ? '$metricPresent/$metricTotal' : '0',
                               valueColor: brandColor,
                             ),
                             EditorialMetricItem(
                               label: 'Leave',
-                              value: '$leaveTotal',
-                              valueColor: leaveTotal > 0 ? warningColor : textDark,
+                              value: metricTotal > 0 ? '$metricLeave/$metricTotal' : '0',
+                              valueColor: metricLeave > 0 ? warningColor : textDark,
                             ),
                             EditorialMetricItem(
                               label: 'Flagged',
@@ -5503,8 +5841,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                             ),
                             EditorialMetricItem(
                               label: 'Absent',
-                              value: TeacherAttendanceRecord.formatFractionCount(absentFractionSum),
-                              valueColor: absentFractionSum > 0 ? dangerColor : textDark,
+                              value: metricTotal > 0 ? '$metricAbsent/$metricTotal' : '0',
+                              valueColor: metricAbsent > 0 ? dangerColor : textDark,
                             ),
                             EditorialMetricItem(label: 'Rate', value: '$ratePct%', valueColor: textDark),
                           ],
@@ -5559,7 +5897,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     : (rec.shiftFractionLabel != null
                                         ? '${rec.status.label} · ${rec.shiftFractionLabel}'
                                         : rec.status.label);
-                                final detail = rec.status == AttendanceStatus.present && rec.checkInTime != null
+                                final hasValidClock = rec.status == AttendanceStatus.present &&
+                                    rec.checkInTime != null &&
+                                    CampusTime.isPlausibleOverrideClock(
+                                      rec.checkInTime!,
+                                      isAdminOverride: rec.isLockedByAdmin,
+                                    );
+                                final detail = hasValidClock
                                     ? 'In ${_formatTime(rec.checkInTime!)}'
                                     : (rec.leaveReason ?? rec.overrideReasonText);
                                 final dayKey = '${rec.date.year}-${rec.date.month}-${rec.date.day}';
@@ -5620,8 +5964,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                       if (dayShifts.isNotEmpty) ...[
                                         const SizedBox(height: 8),
                                         ...dayShifts.map((cls) {
-                                          final inStr = cls.checkInTime != null ? _formatTime(cls.checkInTime!) : '--';
-                                          final outStr = cls.checkOutTime != null
+                                          final validIn = cls.checkInTime != null &&
+                                              CampusTime.isPlausibleOverrideClock(
+                                                cls.checkInTime!,
+                                                isAdminOverride: cls.isAdminOverride,
+                                              );
+                                          final validOut = cls.checkOutTime != null &&
+                                              CampusTime.isPlausibleOverrideClock(
+                                                cls.checkOutTime!,
+                                                isAdminOverride: cls.isAdminOverride,
+                                              );
+                                          final inStr = validIn ? _formatTime(cls.checkInTime!) : (cls.isAdminOverride && cls.isPresent ? 'Admin' : '--');
+                                          final outStr = validOut
                                               ? _formatTime(cls.checkOutTime!)
                                               : (cls.isFlaggedShift ? 'Missing' : '--');
                                           final clsColor = cls.hasActiveLeave
@@ -6316,15 +6670,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  String _formatDate(DateTime dt) => '${_weekday(dt.weekday)}, ${dt.day} ${_month(dt.month)} ${dt.year}';
-
-  String _formatDateTime(DateTime dt) => '${dt.day} ${_month(dt.month)} · ${_formatTime(dt)}';
-
-  String _formatTime(DateTime dt) {
-    final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final period = dt.hour >= 12 ? 'PM' : 'AM';
-    return '${hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $period';
+  String _formatDate(DateTime dt) {
+    final c = CampusTime.toCampusIst(dt);
+    return '${_weekday(c.weekday)}, ${c.day} ${_month(c.month)} ${c.year}';
   }
+
+  String _formatDateTime(DateTime dt) {
+    final c = CampusTime.toCampusIst(dt);
+    return '${c.day} ${_month(c.month)} · ${_formatTime(c)}';
+  }
+
+  String _formatTime(DateTime dt) => CampusTime.formatTime12(dt);
 
   String _weekday(int d) {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -6369,5 +6725,60 @@ class _ShiftEditorRow {
     required this.endTime,
     this.oldStartTime,
     this.oldEndTime,
+  });
+}
+
+class ShiftGroupStat {
+  final String name;
+  final String startTime;
+  final String endTime;
+  final int present;
+  final int leave;
+  final int absent;
+
+  const ShiftGroupStat({
+    required this.name,
+    required this.startTime,
+    required this.endTime,
+    required this.present,
+    required this.leave,
+    required this.absent,
+  });
+
+  int get total => present + leave + absent;
+}
+
+class ShiftDayStats {
+  final int present;
+  final int leave;
+  final int absent;
+  final int total;
+  final bool usingShiftTotals;
+  final List<ShiftGroupStat> groups;
+
+  const ShiftDayStats({
+    required this.present,
+    required this.leave,
+    required this.absent,
+    required this.total,
+    required this.usingShiftTotals,
+    required this.groups,
+  });
+}
+
+class _MutableShiftGroup {
+  final String name;
+  final String startTime;
+  final String endTime;
+  final int startMinutes;
+  int present = 0;
+  int leave = 0;
+  int absent = 0;
+
+  _MutableShiftGroup({
+    required this.name,
+    required this.startTime,
+    required this.endTime,
+    required this.startMinutes,
   });
 }

@@ -1,5 +1,7 @@
 // user_profile.dart — Domain model for system users (Super Admin and Teachers).
 
+import '../core/constants/campus_time.dart';
+
 enum UserRole {
   superAdmin('super_admin', 'Super Admin'),
   manager('manager', 'Manager'),
@@ -76,7 +78,7 @@ class UserProfile {
       assignedClasses: classes,
       department: json['department'] as String?,
       isActive: json['is_active'] as bool? ?? true,
-      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
+      createdAt: CampusTime.parseServerTimestamp(json['created_at']?.toString()),
     );
   }
 
@@ -91,7 +93,7 @@ class UserProfile {
       'assigned_classes': assignedClasses,
       'department': department,
       'is_active': isActive,
-      if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+      if (createdAt != null) 'created_at': CampusTime.toUtcIso(createdAt!),
     };
   }
 

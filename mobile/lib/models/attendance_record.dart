@@ -1,6 +1,7 @@
 // attendance_record.dart — Domain models for Teacher Attendance & Audit Logging.
 
 import 'package:material_ui/material_ui.dart';
+import '../core/constants/campus_time.dart';
 
 enum AttendanceStatus {
   present('P', 'Present', Color(0xFF16845F)),
@@ -207,12 +208,12 @@ class TeacherAttendanceRecord {
 
     DateTime? checkIn;
     if (json['check_in_time'] != null) {
-      checkIn = DateTime.tryParse(json['check_in_time'] as String);
+      checkIn = CampusTime.parseServerTimestamp(json['check_in_time']?.toString());
     }
 
     DateTime? overriddenAt;
     if (json['overridden_at'] != null) {
-      overriddenAt = DateTime.tryParse(json['overridden_at'] as String);
+      overriddenAt = CampusTime.parseServerTimestamp(json['overridden_at']?.toString());
     }
 
     final profile = json['profiles'] as Map<String, dynamic>?;
@@ -267,14 +268,14 @@ class TeacherAttendanceRecord {
       'date': '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
       'status': status.code,
       'leave_status': leaveStatus.value,
-      'check_in_time': checkInTime?.toIso8601String(),
+      'check_in_time': checkInTime != null ? CampusTime.toUtcIso(checkInTime!) : null,
       'leave_reason': leaveReason,
       'distance_meters': distanceMeters,
       'verified_by_geofence': verifiedByGeofence,
       'remarks': remarks,
       'is_admin_override': isAdminOverride,
       'overridden_by': overriddenBy,
-      'overridden_at': overriddenAt?.toIso8601String(),
+      'overridden_at': overriddenAt != null ? CampusTime.toUtcIso(overriddenAt!) : null,
     };
   }
 }
@@ -311,8 +312,8 @@ class AttendanceAuditRecord {
       newStatus: AttendanceStatus.fromCode(json['new_status'] as String? ?? 'P'),
       reason: json['reason'] as String? ?? '',
       createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String)
-          : DateTime.now(),
+          ? (CampusTime.parseServerTimestamp(json['created_at']?.toString()) ?? CampusTime.nowIst())
+          : CampusTime.nowIst(),
     );
   }
 }

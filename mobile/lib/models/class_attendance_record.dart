@@ -2,6 +2,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import '../core/constants/app_colors.dart';
+import '../core/constants/campus_time.dart';
 
 /// Global configurable shift presets (canonical defaults: Fajr, Asr, Maghrib).
 /// Updated dynamically whenever Super Admin customizes global shift names or times.
@@ -353,12 +354,8 @@ class ClassAttendanceRecord {
       scheduledEndMinutes: (json['scheduled_end_minutes'] as num?)?.toInt() ?? 0,
       status: ClassAttendanceStatus.fromRaw(json['status'] as String?),
       arrivalStatus: ClassArrivalStatus.fromRaw(json['arrival_status'] as String?),
-      checkInTime: json['check_in_time'] != null
-          ? DateTime.tryParse(json['check_in_time'] as String)?.toLocal()
-          : null,
-      checkOutTime: json['check_out_time'] != null
-          ? DateTime.tryParse(json['check_out_time'] as String)?.toLocal()
-          : null,
+      checkInTime: CampusTime.parseServerTimestamp(json['check_in_time']?.toString()),
+      checkOutTime: CampusTime.parseServerTimestamp(json['check_out_time']?.toString()),
       checkInDistanceMeters: (json['check_in_distance_meters'] as num?)?.toDouble(),
       checkOutDistanceMeters: (json['check_out_distance_meters'] as num?)?.toDouble(),
       checkInAccuracyMeters: (json['check_in_accuracy_meters'] as num?)?.toDouble(),
@@ -367,13 +364,9 @@ class ClassAttendanceRecord {
       leaveReason: json['leave_reason'] as String?,
       verificationMethod: (json['verification_method'] as String?) ?? 'manual_geofence',
       isFlagged: (json['is_flagged'] as bool?) ?? false,
-      flaggedAt: json['flagged_at'] != null
-          ? DateTime.tryParse(json['flagged_at'] as String)?.toLocal()
-          : null,
+      flaggedAt: CampusTime.parseServerTimestamp(json['flagged_at']?.toString()),
       flaggedReason: json['flagged_reason'] as String?,
-      flagNotifiedAt: json['flag_notified_at'] != null
-          ? DateTime.tryParse(json['flag_notified_at'] as String)?.toLocal()
-          : null,
+      flagNotifiedAt: CampusTime.parseServerTimestamp(json['flag_notified_at']?.toString()),
       isAdminOverride: (json['is_admin_override'] as bool?) ?? false,
       remarks: json['remarks'] as String?,
     );

@@ -590,6 +590,7 @@ class IslamicDonutArchCard extends StatelessWidget {
   final num leave;
   final num absent;
   final int averagePct;
+  final String countNoun;
   final bool isDarkMode;
 
   const IslamicDonutArchCard({
@@ -598,6 +599,7 @@ class IslamicDonutArchCard extends StatelessWidget {
     required this.leave,
     required this.absent,
     required this.averagePct,
+    this.countNoun = 'staff',
     required this.isDarkMode,
   });
 
@@ -618,7 +620,7 @@ class IslamicDonutArchCard extends StatelessWidget {
 
     return IslamicArchCard(
       isDark: isDarkMode,
-      backgroundColor: isDarkMode ? const Color(0xFF104133) : AppColors.lightSurface,
+      backgroundColor: AppColors.archSurface(isDarkMode),
       borderColor: EditorialTokens.border(isDarkMode),
       archHeight: 56.0,
       padding: const EdgeInsets.fromLTRB(24, 68, 24, 28),
@@ -664,7 +666,7 @@ class IslamicDonutArchCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '$averagePct% across $totalCount staff',
+            '$averagePct% across $totalCount $countNoun',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,

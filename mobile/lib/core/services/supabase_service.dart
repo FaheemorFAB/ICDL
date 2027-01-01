@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/user_profile.dart';
+import '../constants/campus_time.dart';
 import '../../models/attendance_record.dart';
 import '../../models/campus.dart';
 import '../../models/subject.dart';
@@ -393,7 +394,7 @@ class SupabaseService {
       'code': code?.trim().toUpperCase(),
       'department': department?.trim(),
       'description': description?.trim(),
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': CampusTime.utcIsoNow(),
     };
     if (isActive != null) updates['is_active'] = isActive;
 
@@ -453,7 +454,7 @@ class SupabaseService {
       'latitude': latitude,
       'longitude': longitude,
       'radius_meters': radiusMeters,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': CampusTime.utcIsoNow(),
     };
     if (name != null && name.isNotEmpty) updates['name'] = name;
     if (address != null && address.isNotEmpty) updates['address'] = address;
@@ -564,7 +565,7 @@ class SupabaseService {
 
     await _client!.from('profiles').update({
       'assigned_classes': classes,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': CampusTime.utcIsoNow(),
     }).eq(targetCol, targetVal);
 
     if (_currentUser?.id == cleanId || _currentUser?.issuedId == cleanId.toUpperCase()) {
@@ -593,7 +594,7 @@ class SupabaseService {
       'issued_id': issuedId.trim().toUpperCase(),
       'department': department.trim(),
       'assigned_classes': assignedClasses,
-      'updated_at': DateTime.now().toIso8601String(),
+      'updated_at': CampusTime.utcIsoNow(),
       if (role == UserRole.teacher || role == UserRole.manager) 'role': role!.value,
     };
 
@@ -1161,7 +1162,7 @@ class SupabaseService {
             ? 'Admin Override: $statusWord ($reasonDisplay)'
             : 'Admin Override: $statusWord');
 
-    final nowIso = DateTime.now().toIso8601String();
+    final nowIso = CampusTime.utcIsoNow();
     final basePayload = {
       'teacher_id': teacherId,
       'campus_id': campus.id,
@@ -1169,7 +1170,7 @@ class SupabaseService {
       'status': newStatus.code,
       'leave_reason': existingLeaveReason,
       'remarks': remarkText,
-      'check_in_time': nowIso,
+      'check_in_time': null,
     };
 
     try {
@@ -1682,18 +1683,20 @@ class SupabaseService {
     final campus = await getActiveCampus();
 
     AttendanceStatus oldStatus = AttendanceStatus.absent;
+    String? existingCheckInIso;
     final existingData = await _client!
         .from('teacher_attendance')
-        .select('status')
+        .select('status, check_in_time')
         .eq('teacher_id', teacherId)
         .eq('date', dateStr)
         .maybeSingle();
 
     if (existingData != null) {
       oldStatus = AttendanceStatus.fromCode(existingData['status'] as String? ?? 'A');
+      existingCheckInIso = existingData['check_in_time'] as String?;
     }
 
-    final nowIso = DateTime.now().toIso8601String();
+    final nowIso = CampusTime.utcIsoNow();
     final basePayload = {
       'teacher_id': teacherId,
       'campus_id': campus.id,
@@ -1701,7 +1704,9 @@ class SupabaseService {
       'status': newStatus.code,
       'remarks': 'Admin Override: $cleanReason',
       'leave_reason': newStatus == AttendanceStatus.leave ? cleanReason : null,
-      'check_in_time': nowIso,
+      // Preserve an existing real check-in when marking Present; never stamp an
+      // artificial midnight/1 AM clock time for overrides or non-present states.
+      'check_in_time': newStatus == AttendanceStatus.present ? existingCheckInIso : null,
     };
 
     try {

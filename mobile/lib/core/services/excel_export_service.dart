@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../models/attendance_record.dart';
 import '../../models/class_attendance_record.dart';
 import '../../models/user_profile.dart';
+import '../constants/campus_time.dart';
 import 'file_download_stub.dart'
     if (dart.library.js_interop) 'file_download_web.dart' as web_dl;
 import 'supabase_service.dart';
@@ -339,7 +340,13 @@ class ExcelExportService {
       _strCell(buf, _arrivalLabel(rec.arrivalStatus), style: 'Cell');
       _strCell(
         buf,
-        rec.checkInTime != null ? _fmtTime12(rec.checkInTime!) : '-',
+        rec.checkInTime != null &&
+                CampusTime.isPlausibleOverrideClock(
+                  rec.checkInTime!,
+                  isAdminOverride: rec.isAdminOverride,
+                )
+            ? _fmtTime12(rec.checkInTime!)
+            : '-',
         style: 'Cell',
       );
       if (rec.checkInDistanceMeters != null) {
@@ -428,7 +435,13 @@ class ExcelExportService {
       _strCell(buf, rec.leaveReason ?? '-', style: 'Cell');
       _strCell(
         buf,
-        rec.checkInTime != null ? _fmtTime12(rec.checkInTime!) : '-',
+        rec.checkInTime != null &&
+                CampusTime.isPlausibleOverrideClock(
+                  rec.checkInTime!,
+                  isAdminOverride: rec.isAdminOverride,
+                )
+            ? _fmtTime12(rec.checkInTime!)
+            : '-',
         style: 'Cell',
       );
       _strCell(buf, rec.remarks ?? rec.flaggedReason ?? '-', style: 'Cell');
@@ -458,7 +471,13 @@ class ExcelExportService {
       _strCell(buf, rec.leaveReason ?? '-', style: 'Cell');
       _strCell(
         buf,
-        rec.checkInTime != null ? _fmtTime12(rec.checkInTime!) : '-',
+        rec.checkInTime != null &&
+                CampusTime.isPlausibleOverrideClock(
+                  rec.checkInTime!,
+                  isAdminOverride: rec.isLockedByAdmin,
+                )
+            ? _fmtTime12(rec.checkInTime!)
+            : '-',
         style: 'Cell',
       );
       _strCell(buf, rec.overrideReasonText ?? '-', style: 'Cell');
@@ -559,19 +578,14 @@ class ExcelExportService {
   }
 
   static String _fmtIso(DateTime d) {
-    final l = d.toLocal();
+    final l = CampusTime.toCampusIst(d);
     return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
   }
 
   static String _fmtDateTime(DateTime d) {
-    final l = d.toLocal();
+    final l = CampusTime.toCampusIst(d);
     return '${_fmtIso(l)} ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
   }
 
-  static String _fmtTime12(DateTime d) {
-    final l = d.toLocal();
-    final period = l.hour >= 12 ? 'PM' : 'AM';
-    final h12 = l.hour % 12 == 0 ? 12 : l.hour % 12;
-    return '${h12.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')} $period';
-  }
+  static String _fmtTime12(DateTime d) => CampusTime.formatTime12(d);
 }
