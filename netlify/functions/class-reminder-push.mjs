@@ -94,13 +94,39 @@ export default async function handler() {
     console.warn('[class-reminder-push] Server event jobs query skipped:', err?.message);
   }
 
-  // Step E: Auto-dispatch active global app update alert once per subscribed user.
+  // Step E: Auto-dispatch active global app update alert via SECURITY DEFINER RPC (or service key if present).
   let updateBroadcastJobs = [];
   const serviceRoleKey = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-  if (serviceRoleKey) {
-    try {
-      const release = await fetchActiveAppRelease();
-      if (release?.broadcast_active && release.announcement_key) {
+  try {
+    const release = await fetchActiveAppRelease();
+    if (release?.broadcast_active && release.announcement_key) {
+      const rpcAnnRes = await fetch(
+        `${supabaseUrl}/rest/v1/rpc/get_global_announcement_push_jobs`,
+        {
+          method: 'POST',
+          headers: rpcHeaders,
+          body: JSON.stringify({
+            p_cron_secret: cronSecret,
+            p_event_key: release.announcement_key,
+            p_title: release.title,
+            p_body: release.message,
+          }),
+        },
+      ).catch(() => null);
+
+      if (rpcAnnRes && rpcAnnRes.ok) {
+        const rows = await rpcAnnRes.json().catch(() => []);
+        if (Array.isArray(rows)) {
+          updateBroadcastJobs = rows.map((row) => ({
+            ...row,
+            timetable_entry_id: release.announcement_key,
+            event_key: release.announcement_key,
+            reminder_type: 'server_event',
+            is_server_event: true,
+            url: '/downloads/ICDL.apk',
+          }));
+        }
+      } else if (serviceRoleKey) {
         const srvHeaders = {
           apikey: serviceRoleKey,
           Authorization: `Bearer ${serviceRoleKey}`,
@@ -144,9 +170,9 @@ export default async function handler() {
             }));
         }
       }
-    } catch (err) {
-      console.warn('[class-reminder-push] App update check skipped:', err?.message);
     }
+  } catch (err) {
+    console.warn('[class-reminder-push] App update check skipped:', err?.message);
   }
 
   const jobs = [...reminderJobs, ...flaggedJobs, ...serverEventJobs, ...updateBroadcastJobs];

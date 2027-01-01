@@ -3,7 +3,7 @@ import { dispatchPushBatch } from './lib/push-senders.mjs';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Push-Secret',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
@@ -28,59 +28,60 @@ export default async function handler(request) {
   const supabaseUrl = (Netlify.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
   const serviceRoleKey = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   const anonKey = Netlify.env.get('SUPABASE_PUBLISHABLE_KEY') || '';
+  const supabaseKey = anonKey || serviceRoleKey;
   const cronSecret = Netlify.env.get('PUSH_CRON_SECRET') || '';
 
-  if (!supabaseUrl || !serviceRoleKey) {
-    return jsonWithCors(
-      { ok: false, code: 'server_unconfigured', message: 'Service key missing on Netlify.' },
-      500,
-    );
+  if (!supabaseUrl || !supabaseKey) {
+    return jsonWithCors({ ok: false, code: 'server_unconfigured' }, 500);
   }
 
-  const adminHeaders = {
-    apikey: serviceRoleKey,
-    Authorization: `Bearer ${serviceRoleKey}`,
+  const authHeader = request.headers.get('authorization') || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const userJwt = match ? match[1].trim() : '';
+  if (!userJwt) {
+    return jsonWithCors({ ok: false, code: 'unauthorized' }, 401);
+  }
+
+  const userHeaders = {
+    apikey: supabaseKey,
+    Authorization: `Bearer ${userJwt}`,
     'Content-Type': 'application/json',
   };
 
-  // Authorize either cron secret OR verified Super Admin Bearer JWT.
-  const pushSecretHeader = (request.headers.get('x-push-secret') || '').trim();
-  const isCronAuthorized = Boolean(cronSecret && pushSecretHeader && pushSecretHeader === cronSecret);
-
-  if (!isCronAuthorized) {
-    const authHeader = request.headers.get('authorization') || '';
-    const match = authHeader.match(/^Bearer\s+(.+)$/i);
-    const userJwt = match ? match[1].trim() : '';
-    if (!userJwt) {
-      return jsonWithCors({ ok: false, code: 'unauthorized' }, 401);
-    }
-
+  let callerId = '';
+  try {
     const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
       method: 'GET',
-      headers: {
-        apikey: anonKey || serviceRoleKey,
-        Authorization: `Bearer ${userJwt}`,
-      },
-    }).catch(() => null);
-
-    if (!userRes || !userRes.ok) {
+      headers: userHeaders,
+    });
+    if (!userRes.ok) {
       return jsonWithCors({ ok: false, code: 'unauthorized' }, 401);
     }
-    const userData = await userRes.json().catch(() => ({}));
-    const callerId = String(userData?.id || '').trim();
-    if (!callerId) {
-      return jsonWithCors({ ok: false, code: 'unauthorized' }, 401);
-    }
+    const userData = await userRes.json();
+    callerId = String(userData?.id || '').trim();
+  } catch {
+    return jsonWithCors({ ok: false, code: 'auth_check_failed' }, 502);
+  }
+  if (!callerId) {
+    return jsonWithCors({ ok: false, code: 'unauthorized' }, 401);
+  }
 
-    const profRes = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&is_active=eq.true&select=role&limit=1`,
-      { method: 'GET', headers: adminHeaders },
-    ).catch(() => null);
-    const profRows = profRes && profRes.ok ? await profRes.json().catch(() => []) : [];
-    const role = Array.isArray(profRows) && profRows[0]?.role ? String(profRows[0].role) : '';
-    if (role !== 'super_admin') {
-      return jsonWithCors({ ok: false, code: 'forbidden', message: 'Super Admin access required.' }, 403);
-    }
+  const readHeaders = serviceRoleKey
+    ? {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        'Content-Type': 'application/json',
+      }
+    : userHeaders;
+
+  const profRes = await fetch(
+    `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&is_active=eq.true&select=role&limit=1`,
+    { method: 'GET', headers: readHeaders },
+  ).catch(() => null);
+  const profRows = profRes && profRes.ok ? await profRes.json().catch(() => []) : [];
+  const role = Array.isArray(profRows) && profRows[0]?.role ? String(profRows[0].role) : '';
+  if (role !== 'super_admin') {
+    return jsonWithCors({ ok: false, code: 'forbidden', message: 'Super Admin access required.' }, 403);
   }
 
   let body = {};
@@ -103,7 +104,7 @@ export default async function handler(request) {
 
   const subsRes = await fetch(
     `${supabaseUrl}/rest/v1/push_subscriptions?enabled=eq.true&select=id,provider,endpoint,device_token,p256dh,auth,user_id,platform`,
-    { method: 'GET', headers: adminHeaders },
+    { method: 'GET', headers: readHeaders },
   );
   if (!subsRes.ok) {
     return jsonWithCors({ ok: false, code: 'subs_query_failed', status: subsRes.status }, 502);
@@ -111,10 +112,10 @@ export default async function handler(request) {
   const subs = (await subsRes.json().catch(() => [])) || [];
 
   let alreadyNotifiedUsers = new Set();
-  if (!force && eventKey) {
+  if (!force && eventKey && serviceRoleKey) {
     const sentRes = await fetch(
       `${supabaseUrl}/rest/v1/push_event_dispatch_log?event_key=eq.${encodeURIComponent(eventKey)}&select=user_id`,
-      { method: 'GET', headers: adminHeaders },
+      { method: 'GET', headers: readHeaders },
     ).catch(() => null);
     if (sentRes && sentRes.ok) {
       const sentRows = await sentRes.json().catch(() => []);
@@ -163,9 +164,14 @@ export default async function handler(request) {
   });
 
   if (deliveredUsers.size > 0 && cronSecret) {
+    const rpcHeaders = {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+      'Content-Type': 'application/json',
+    };
     await fetch(`${supabaseUrl}/rest/v1/rpc/record_server_event_push_results`, {
       method: 'POST',
-      headers: adminHeaders,
+      headers: rpcHeaders,
       body: JSON.stringify({
         p_cron_secret: cronSecret,
         p_sent: Array.from(deliveredUsers).map((uid) => ({
@@ -176,14 +182,14 @@ export default async function handler(request) {
     }).catch(() => {});
   }
 
-  if (goneEndpoints.length > 0) {
+  if (goneEndpoints.length > 0 && serviceRoleKey) {
     await Promise.all(
       goneEndpoints.map((ep) =>
         fetch(
           `${supabaseUrl}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(ep)}`,
           {
             method: 'PATCH',
-            headers: adminHeaders,
+            headers: readHeaders,
             body: JSON.stringify({ enabled: false, updated_at: new Date().toISOString() }),
           },
         ).catch(() => {}),
