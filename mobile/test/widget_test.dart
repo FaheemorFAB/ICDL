@@ -3177,4 +3177,93 @@ void main() {
     expect(parsed.hour, 0);
     expect(CampusTime.isPlausibleOverrideClock(parsed, isAdminOverride: true), isFalse);
   });
+
+  test('Admin overrides apply globally across shift slots, daily fractions, and admin shift totals', () {
+    final monday = DateTime(2026, 12, 14);
+    const slot1 = TimetableEntry(
+      id: 'ov-s1',
+      teacherId: 't-sumaan',
+      teacherName: 'Sumaan Dar',
+      subjectName: 'Quran',
+      dayOfWeek: 'Monday',
+      startTime: '04:00 AM',
+      endTime: '08:00 AM',
+      room: 'Library Hall',
+    );
+    const slot2 = TimetableEntry(
+      id: 'ov-s2',
+      teacherId: 't-sumaan',
+      teacherName: 'Sumaan Dar',
+      subjectName: 'Arabic',
+      dayOfWeek: 'Monday',
+      startTime: '05:30 PM',
+      endTime: '08:00 PM',
+      room: 'Room 1',
+    );
+
+    final evalPresent = TeacherHomeScreen.evaluateClassSlot(
+      entry: slot1,
+      record: null,
+      now: DateTime(2026, 12, 14, 19, 0),
+      isDayLocked: true,
+      dayOverrideStatus: AttendanceStatus.present,
+    );
+    expect(evalPresent.phase, ClassShiftPhase.present);
+    expect(evalPresent.badgeLabel, 'Present');
+
+    final overrideDaily = TeacherAttendanceRecord(
+      id: 'ta-sumaan',
+      teacherId: 't-sumaan',
+      teacherName: 'Sumaan Dar',
+      teacherIssuedId: 'T-501',
+      date: monday,
+      status: AttendanceStatus.present,
+      isAdminOverride: true,
+    );
+
+    final resolved = SupabaseService.resolveDailyRecordWithShifts(
+      teacherId: 't-sumaan',
+      teacherName: 'Sumaan Dar',
+      teacherIssuedId: 'T-501',
+      assignedClasses: const ['Quran', 'Arabic'],
+      date: monday,
+      existing: overrideDaily,
+      teacherTimetable: const [slot1, slot2],
+      dayClassRecords: const [],
+    );
+    expect(resolved.status, AttendanceStatus.present);
+    expect(resolved.shiftsMarked, 2);
+    expect(resolved.shiftsTotal, 2);
+
+    final shiftStats = AdminHomeScreen.computeShiftDayStats(
+      date: monday,
+      teachers: [
+        UserProfile(
+          id: 't-sumaan',
+          issuedId: 'T-501',
+          email: 'sumaan@icdl.edu',
+          fullName: 'Sumaan Dar',
+          role: UserRole.teacher,
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      ],
+      timetable: const [slot1, slot2],
+      classRecords: [
+        ClassAttendanceRecord(
+          id: 'ca-stale',
+          timetableEntryId: 'ov-s1',
+          teacherId: 't-sumaan',
+          subjectName: 'Quran',
+          date: monday,
+          scheduledStart: '04:00 AM',
+          scheduledEnd: '08:00 AM',
+          status: ClassAttendanceStatus.absent,
+        ),
+      ],
+      dailyRecords: [overrideDaily],
+      todayOverride: monday,
+    );
+    expect(shiftStats.present, 2);
+    expect(shiftStats.absent, 0);
+  });
 }

@@ -1006,6 +1006,78 @@ class SupabaseService {
     if (rpcRes is Map && rpcRes['success'] == false) {
       throw Exception(rpcRes['message'] ?? 'Unable to override class attendance.');
     }
+
+    // Mirror aggregate shift status onto teacher_attendance so Daily Status,
+    // Teacher Home, Heatmap, and Records stay globally synchronized.
+    try {
+      final dateStr = _dateString(date);
+      final fetched = await Future.wait<dynamic>([
+        _client!
+            .from('class_attendance')
+            .select('*')
+            .eq('teacher_id', teacherId)
+            .eq('date', dateStr),
+        getTeacherTimetable(teacherId),
+        _client!
+            .from('teacher_attendance')
+            .select('check_in_time')
+            .eq('teacher_id', teacherId)
+            .eq('date', dateStr)
+            .maybeSingle(),
+        getActiveCampus(),
+      ]);
+
+      final dayRecs = (fetched[0] as List<dynamic>)
+          .map((e) => ClassAttendanceRecord.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final tt = fetched[1] as List<TimetableEntry>;
+      final existingDaily = fetched[2] as Map<String, dynamic>?;
+      final campus = fetched[3] as Campus;
+
+      final scheduledIds = tt
+          .where((t) => NotificationService.parseWeekdays(t.dayOfWeek).contains(date.weekday))
+          .map((t) => t.id)
+          .toSet();
+      final allKeys = <String>{
+        ...scheduledIds,
+        ...dayRecs.map((c) => c.timetableEntryId.isNotEmpty ? c.timetableEntryId : c.id),
+      };
+      final markedCount = dayRecs
+          .where((c) => c.isPresent || (c.isCheckedIn && !c.isFlaggedShift))
+          .length;
+      final leaveCount = dayRecs.where((c) => c.isLeaveApproved).length;
+
+      final AttendanceStatus aggStatus;
+      if (markedCount > 0) {
+        aggStatus = AttendanceStatus.present;
+      } else if (allKeys.isNotEmpty && leaveCount >= allKeys.length) {
+        aggStatus = AttendanceStatus.leave;
+      } else {
+        aggStatus = AttendanceStatus.absent;
+      }
+
+      final existingCheckIn = existingDaily?['check_in_time'] as String?;
+      final nowIso = CampusTime.utcIsoNow();
+      final checkInIso = (aggStatus == AttendanceStatus.present && existingCheckIn != null)
+          ? existingCheckIn
+          : syntheticOverrideTimestampUtc(date);
+
+      await _client!.from('teacher_attendance').upsert({
+        'teacher_id': teacherId,
+        'campus_id': campus.id,
+        'date': dateStr,
+        'status': aggStatus.code,
+        'remarks': 'Admin Override: $cleanReason',
+        'leave_reason': aggStatus == AttendanceStatus.leave ? cleanReason : null,
+        'check_in_time': checkInIso,
+        'leave_status': aggStatus == AttendanceStatus.leave ? 'approved' : 'none',
+        'is_admin_override': true,
+        'overridden_by': admin.id,
+        'overridden_at': nowIso,
+      }, onConflict: 'teacher_id,date');
+    } catch (e) {
+      debugPrint('[OverrideClass] teacher_attendance mirror warning: $e');
+    }
   }
 
   /// Submits a leave request for ONE individual scheduled shift ([timetableEntryId])
@@ -1170,7 +1242,7 @@ class SupabaseService {
       'status': newStatus.code,
       'leave_reason': existingLeaveReason,
       'remarks': remarkText,
-      'check_in_time': null,
+      'check_in_time': syntheticOverrideTimestampUtc(date),
     };
 
     try {
@@ -1251,12 +1323,16 @@ class SupabaseService {
 
     if (existing != null) {
       if (existing.isLockedByAdmin || existing.status == AttendanceStatus.leave) {
+        final int effectiveTotal = shiftsTotal > 0 ? shiftsTotal : 1;
+        final int effectiveMarked = existing.status == AttendanceStatus.present
+            ? (shiftsMarked > 0 ? shiftsMarked : effectiveTotal)
+            : 0;
         return existing.copyWith(
           teacherName: teacherName,
           teacherIssuedId: teacherIssuedId,
           assignedClasses: assignedClasses,
-          shiftsMarked: shiftsMarked,
-          shiftsTotal: shiftsTotal,
+          shiftsMarked: effectiveMarked,
+          shiftsTotal: shiftsTotal > 0 ? shiftsTotal : effectiveMarked,
         );
       }
       if (shiftsMarked > 0) {
@@ -1752,6 +1828,42 @@ class SupabaseService {
       'new_status': newStatus.code,
       'reason': cleanReason,
     });
+
+    // Propagate daily override across every shift assigned on this date so
+    // Teacher UI, Admin Shift Totals, Performance Heatmap, and Excel match.
+    try {
+      final fetched = await Future.wait<dynamic>([
+        getTeacherTimetable(teacherId),
+        _client!
+            .from('class_attendance')
+            .select('timetable_entry_id')
+            .eq('teacher_id', teacherId)
+            .eq('date', dateStr),
+      ]);
+      final tt = fetched[0] as List<TimetableEntry>;
+      final existingClassRows = fetched[1] as List<dynamic>;
+
+      final slotIds = <String>{
+        for (final entry in tt)
+          if (NotificationService.parseWeekdays(entry.dayOfWeek).contains(date.weekday))
+            entry.id,
+        for (final row in existingClassRows)
+          if ((row['timetable_entry_id'] as String?)?.isNotEmpty == true)
+            row['timetable_entry_id'] as String,
+      };
+
+      for (final slotId in slotIds) {
+        await _client!.rpc('admin_override_class_attendance', params: {
+          'p_timetable_entry_id': slotId,
+          'p_teacher_id': teacherId,
+          'p_date': dateStr,
+          'p_new_status': newStatus.code,
+          'p_reason': cleanReason,
+        });
+      }
+    } catch (e) {
+      debugPrint('[OverrideDaily] class_attendance sync warning: $e');
+    }
   }
 
   Future<List<AttendanceAuditRecord>> getAuditLogs() async {

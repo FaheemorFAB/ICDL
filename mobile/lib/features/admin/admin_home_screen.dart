@@ -92,6 +92,16 @@ class AdminHomeScreen extends StatefulWidget {
       required ClassAttendanceRecord? ca,
       required TeacherAttendanceRecord? ta,
     }) {
+      if (ca != null && ca.isAdminOverride) {
+        if (ca.isPresent || (ca.isCheckedIn && !ca.isFlaggedShift)) return 0;
+        if (ca.isLeaveApproved) return 1;
+        return 2;
+      }
+      if (ta != null && ta.isLockedByAdmin) {
+        if (ta.status == AttendanceStatus.present) return 0;
+        if (ta.status == AttendanceStatus.leave) return 1;
+        return 2;
+      }
       if ((ca != null && (ca.isPresent || (ca.isCheckedIn && !ca.isFlaggedShift))) ||
           (ca == null && ta?.isLockedByAdmin == true && ta?.status == AttendanceStatus.present)) {
         return 0; // Present
@@ -5078,6 +5088,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                               );
                               _loadDailyAttendance(_selectedDate);
                               _loadAuditLogs();
+                              if (_selectedRecordTeacher?.id == rec.teacherId) {
+                                _loadPersonalRecord(_selectedRecordTeacher!);
+                              }
                               _showSnack('Class status updated and logged.');
                             } catch (e) {
                               _showSnack(e.toString(), isError: true);

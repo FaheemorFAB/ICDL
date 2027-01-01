@@ -187,11 +187,21 @@ class ExcelExportService {
       final tDaily =
           bundle.dailyRecords.where((d) => d.teacherId == teacher.id).toList();
 
-      final completed = tClasses
+      final shiftCompleted = tClasses
           .where((c) =>
               c.status == ClassAttendanceStatus.present ||
               c.status == ClassAttendanceStatus.checkedIn)
           .length;
+      final legacyDayPresent = tDaily.where((d) {
+        if (!d.isLockedByAdmin || d.status != AttendanceStatus.present) return false;
+        return !tClasses.any(
+          (c) =>
+              c.date.year == d.date.year &&
+              c.date.month == d.date.month &&
+              c.date.day == d.date.day,
+        );
+      }).length;
+      final completed = shiftCompleted + legacyDayPresent;
       final onTime = tClasses
           .where((c) => c.arrivalStatus == ClassArrivalStatus.onTime)
           .length;

@@ -85,6 +85,7 @@ class TeacherHomeScreen extends StatefulWidget {
     required DateTime now,
     bool isOnLeaveToday = false,
     bool isDayLocked = false,
+    AttendanceStatus? dayOverrideStatus,
   }) {
     final startHm = NotificationService.parseTimeOfDay(entry.startTime);
     final endHm = NotificationService.parseTimeOfDay(entry.endTime);
@@ -174,13 +175,27 @@ class TeacherHomeScreen extends StatefulWidget {
     final checkInCloseMin = ShiftWindowRules.checkInCloseMin(startMins, endMins);
 
     if (isDayLocked) {
+      if (dayOverrideStatus == AttendanceStatus.present) {
+        return ClassShiftEvaluation(
+          entry: entry,
+          record: record,
+          phase: ClassShiftPhase.present,
+          actionType: null,
+          badgeLabel: 'Present',
+          inLabel: checkInText ?? entry.startTime,
+          outLabel: checkOutText ?? entry.endTime,
+          subtitleHint: 'Verified',
+          startMinutes: startMins,
+          endMinutes: endMins,
+        );
+      }
       return ClassShiftEvaluation(
         entry: entry,
         record: record,
         phase: ClassShiftPhase.missed,
         actionType: null,
-        badgeLabel: 'Locked',
-        inLabel: '--:--',
+        badgeLabel: dayOverrideStatus == AttendanceStatus.absent ? 'Absent' : 'Locked',
+        inLabel: dayOverrideStatus == AttendanceStatus.absent ? 'Absent' : '--:--',
         outLabel: entry.endTime,
         subtitleHint: 'Day locked',
         startMinutes: startMins,
@@ -314,6 +329,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     final byId = _todayClassAttendanceMap;
     final onLeave = _isOnLeaveToday();
     final dayLocked = _todayRecord?.isLockedByAdmin == true;
+    final dayOverrideStatus = dayLocked ? _todayRecord?.status : null;
     final now = _clockNow;
     return _todaysClasses
         .map(
@@ -323,6 +339,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
             now: now,
             isOnLeaveToday: onLeave,
             isDayLocked: dayLocked,
+            dayOverrideStatus: dayOverrideStatus,
           ),
         )
         .toList();
@@ -3869,7 +3886,26 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
     ({int assigned, int attended, int leave}) statsForDay(DateTime day) {
       final k = dateKeyFn(day);
       final dayCls = clsByDate[k] ?? const <ClassAttendanceRecord>[];
+      final daily = dailyByDate[k];
       final scheduled = _classesForWeekday(day.weekday).length;
+
+      // Admin daily override without shift-level override rows applies across all day shifts.
+      if (daily != null &&
+          daily.isLockedByAdmin &&
+          !dayCls.any((c) => c.isAdminOverride)) {
+        if (daily.status == AttendanceStatus.present) {
+          final assigned = math.max(1, math.max(scheduled, math.max(dayCls.length, daily.shiftsTotal)));
+          final attended = math.max(assigned, daily.shiftsMarked);
+          return (assigned: assigned, attended: attended, leave: 0);
+        }
+        if (daily.status == AttendanceStatus.leave) {
+          final assigned = math.max(1, math.max(scheduled, dayCls.length));
+          return (assigned: assigned, attended: 0, leave: assigned);
+        }
+        final assigned = math.max(1, math.max(scheduled, dayCls.length));
+        return (assigned: assigned, attended: 0, leave: 0);
+      }
+
       if (dayCls.isNotEmpty) {
         final attended = dayCls
             .where((c) => c.isPresent || (c.isCheckedIn && !c.isFlaggedShift))
@@ -3878,7 +3914,6 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         final assigned = math.max(scheduled, dayCls.length);
         return (assigned: assigned, attended: attended, leave: leave);
       }
-      final daily = dailyByDate[k];
       if (daily != null) {
         final attended = daily.status == AttendanceStatus.present
             ? math.max(1, daily.shiftsMarked > 0 ? daily.shiftsMarked : scheduled)

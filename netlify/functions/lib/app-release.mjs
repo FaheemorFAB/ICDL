@@ -1,11 +1,11 @@
 export const DEFAULT_APP_RELEASE = {
-  latest_version: '1.1.3',
-  latest_build: 5,
+  latest_version: '1.1.4',
+  latest_build: 6,
   min_required_build: 1,
-  announcement_key: 'app_update_v1_1_3_b5',
-  title: 'ICDL Update Ready (v1.1.3)',
+  announcement_key: 'app_update_v1_1_4_b6',
+  title: 'ICDL Update Ready (v1.1.4)',
   message:
-    'Fixed attendance override database error along with performance heatmap & clean UI.',
+    'Admin attendance overrides now sync globally across shifts, Teacher portal, heatmap, and Excel reports.',
   apk_url: 'https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk',
   broadcast_active: true,
 };
