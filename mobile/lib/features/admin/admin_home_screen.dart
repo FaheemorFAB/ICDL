@@ -228,6 +228,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   bool _isLoadingAttendance = false;
   String _attendanceFilter = 'All';
   String _classShiftFilter = 'All';
+  String _selectedAttendanceShiftKey = 'ALL';
 
   Campus? _campus;
   final _latController = TextEditingController();
@@ -3974,7 +3975,31 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       dailyRecords: _dailyAttendance,
     );
 
+    String shiftGroupKey(ShiftGroupStat g) =>
+        '${g.startTime.trim().toUpperCase()}|${g.endTime.trim().toUpperCase()}|${g.name}';
+
+    final Map<String, ShiftGroupStat> shiftGroupMap = {
+      for (final g in shiftStats.groups) shiftGroupKey(g): g,
+    };
+    final String activeShiftKey = (_selectedAttendanceShiftKey != 'ALL' &&
+            shiftGroupMap.containsKey(_selectedAttendanceShiftKey))
+        ? _selectedAttendanceShiftKey
+        : 'ALL';
+    final ShiftGroupStat? activeShiftGroup =
+        activeShiftKey != 'ALL' ? shiftGroupMap[activeShiftKey] : null;
+
+    final int kpiTotal = activeShiftGroup?.total ?? shiftStats.total;
+    final int kpiPresent = activeShiftGroup?.present ?? shiftStats.present;
+    final int kpiLeave = activeShiftGroup?.leave ?? shiftStats.leave;
+    final int kpiAbsent = activeShiftGroup?.absent ?? shiftStats.absent;
+
     final filteredClassShifts = _dailyClassAttendance.where((c) {
+      if (activeShiftGroup != null) {
+        final sameTimes =
+            c.scheduledStart.trim().toUpperCase() == activeShiftGroup.startTime.trim().toUpperCase() &&
+            c.scheduledEnd.trim().toUpperCase() == activeShiftGroup.endTime.trim().toUpperCase();
+        if (!sameTimes) return false;
+      }
       if (_classShiftFilter == 'Flagged') return c.isFlaggedShift;
       if (_classShiftFilter == 'Present') return c.isPresent;
       if (_classShiftFilter == 'CheckedIn') return c.isCheckedIn && !c.isFlaggedShift;
@@ -4011,9 +4036,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         final today = DateTime(now.year, now.month, now.day);
         final isTodayOrFuture = !_selectedDate.isBefore(today);
         final presentHighlight = EditorialTokens.present(isDark);
-        final dayAveragePct = shiftStats.total == 0
+        final dayAveragePct = kpiTotal == 0
             ? 0
-            : ((shiftStats.present * 100) / shiftStats.total).round();
+            : ((kpiPresent * 100) / kpiTotal).round();
 
         final recordsColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4086,9 +4111,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               ),
               const SizedBox(height: 24),
             ],
-            if (_dailyClassAttendance.isNotEmpty) ...[
+            if (filteredClassShifts.isNotEmpty) ...[
               EditorialSectionHeading(
-                title: 'Shift Check-Ins (${_dailyClassAttendance.length})',
+                title: 'Shift Check-Ins (${filteredClassShifts.length})',
                 isDark: isDark,
               ),
               if (flaggedClassCount > 0) ...[
@@ -4463,11 +4488,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         );
 
         final donutCard = IslamicDonutArchCard(
-          present: shiftStats.present,
-          leave: shiftStats.leave,
-          absent: shiftStats.absent,
+          present: kpiPresent,
+          leave: kpiLeave,
+          absent: kpiAbsent,
           averagePct: dayAveragePct,
-          countNoun: shiftStats.usingShiftTotals ? 'shift assignments' : 'staff',
+          countNoun: activeShiftGroup != null
+              ? '${activeShiftGroup.name} assigned'
+              : (shiftStats.usingShiftTotals ? 'shift assignments' : 'staff'),
           isDarkMode: isDark,
         );
 
@@ -4512,31 +4539,83 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       isDark: isDark,
                     ),
                     const SizedBox(height: 14),
+                    if (shiftStats.groups.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('admin-shift-dropdown-$activeShiftKey-${shiftStats.groups.length}'),
+                        initialValue: activeShiftKey,
+                        isExpanded: true,
+                        dropdownColor: cardBg,
+                        icon: Icon(Icons.keyboard_arrow_down_rounded, color: textDark),
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: textDark),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          filled: true,
+                          fillColor: cardBg,
+                          prefixIcon: Icon(Icons.schedule_rounded, size: 18, color: brandColor),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+                            borderSide: BorderSide(color: cardBorder),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+                            borderSide: BorderSide(color: cardBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(EditorialTokens.cardRadius),
+                            borderSide: BorderSide(color: brandColor, width: 1.4),
+                          ),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String>(
+                            value: 'ALL',
+                            child: Text('All Shifts (Whole Totals)'),
+                          ),
+                          for (final g in shiftStats.groups)
+                            DropdownMenuItem<String>(
+                              value: shiftGroupKey(g),
+                              child: Text(
+                                g.name.contains(g.startTime)
+                                    ? g.name
+                                    : '${g.name} · ${g.startTime}–${g.endTime}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _selectedAttendanceShiftKey = v);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     EditorialSummaryMetric(
                       isDark: isDark,
                       items: [
                         EditorialMetricItem(
                           label: shiftStats.usingShiftTotals ? 'Assigned' : 'Total',
-                          value: '${shiftStats.total}',
+                          value: '$kpiTotal',
                           valueColor: textDark,
                           icon: Icons.people_outline_rounded,
                         ),
                         EditorialMetricItem(
                           label: 'Present',
-                          value: shiftStats.total > 0 ? '${shiftStats.present}/${shiftStats.total}' : '0',
+                          value: '$kpiPresent',
                           valueColor: presentHighlight,
                           icon: Icons.check_rounded,
                         ),
                         EditorialMetricItem(
                           label: 'On leave',
-                          value: shiftStats.total > 0 ? '${shiftStats.leave}/${shiftStats.total}' : '0',
-                          valueColor: shiftStats.leave > 0 ? warningColor : textDark,
+                          value: '$kpiLeave',
+                          valueColor: kpiLeave > 0 ? warningColor : textDark,
                           icon: Icons.event_available_outlined,
                         ),
                         EditorialMetricItem(
                           label: 'Absent',
-                          value: shiftStats.total > 0 ? '${shiftStats.absent}/${shiftStats.total}' : '0',
-                          valueColor: shiftStats.absent > 0 ? dangerColor : textDark,
+                          value: '$kpiAbsent',
+                          valueColor: kpiAbsent > 0 ? dangerColor : textDark,
                           icon: Icons.close_rounded,
                         ),
                       ],

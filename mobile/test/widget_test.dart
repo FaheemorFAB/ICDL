@@ -2845,6 +2845,8 @@ void main() {
     expect(find.text('Completion'), findsOneWidget);
     expect(find.text('100%'), findsWidgets);
     expect(find.text('50%'), findsWidgets); // 1 of 2 on-time
+    expect(find.text('Shift Heatmap'), findsOneWidget);
+    expect(find.text('Brighter = more attended'), findsOneWidget);
     expect(find.text('Arrival & Completion'), findsOneWidget);
     expect(find.text('By Shift'), findsOneWidget);
     expect(find.text('Shift Log'), findsOneWidget);

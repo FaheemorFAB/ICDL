@@ -286,6 +286,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
   int? _selectedWeekDay;
   int _perfWindowDays = 30;
   String _perfActivityFilter = 'All';
+  String? _selectedHeatmapDateKey;
 
   DateTime get _clockNow => widget.clockNowOverride ?? DateTime.now();
 
@@ -3799,6 +3800,28 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         ),
         const SizedBox(height: 14),
 
+        // Shift Attendance Glow Heatmap
+        EditorialEntrance(
+          index: 1,
+          child: _buildShiftAttendanceHeatmap(
+            isDark: isDark,
+            cardBg: cardBg,
+            cardBorder: cardBorder,
+            textDark: textDark,
+            textSub: textSub,
+            textMuted: textMuted,
+            brand: brand,
+            presentCol: presentCol,
+            leaveCol: leaveCol,
+            absentCol: absentCol,
+            todayDay: todayDay,
+            cutoffDay: cutoffDay,
+            allClassRecords: allClassRecords,
+            dateKeyFn: dateKey,
+          ),
+        ),
+        const SizedBox(height: 14),
+
         // Punctuality & Attendance Breakdown Strip (when shift data exists)
         if (presentCount > 0 || missedCount > 0 || leaveCount > 0) ...[
           EditorialEntrance(
@@ -4075,6 +4098,266 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen>
         const SizedBox(width: 5),
         Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textCol)),
       ],
+    );
+  }
+
+  Widget _buildShiftAttendanceHeatmap({
+    required bool isDark,
+    required Color cardBg,
+    required Color cardBorder,
+    required Color textDark,
+    required Color textSub,
+    required Color textMuted,
+    required Color brand,
+    required Color presentCol,
+    required Color leaveCol,
+    required Color absentCol,
+    required DateTime todayDay,
+    required DateTime cutoffDay,
+    required List<ClassAttendanceRecord> allClassRecords,
+    required String Function(DateTime d) dateKeyFn,
+  }) {
+    final Map<String, List<ClassAttendanceRecord>> clsByDate = {};
+    for (final c in allClassRecords) {
+      clsByDate.putIfAbsent(dateKeyFn(c.date), () => []).add(c);
+    }
+    final Map<String, TeacherAttendanceRecord> dailyByDate = {};
+    for (final r in _history) {
+      dailyByDate[dateKeyFn(r.date)] = r;
+    }
+
+    // Build calendar rows aligned Mon..Sun covering cutoffDay..todayDay
+    final gridStart = cutoffDay.subtract(Duration(days: (cutoffDay.weekday - 1) % 7));
+    final gridEnd = todayDay.add(Duration(days: 7 - todayDay.weekday));
+    final totalCells = gridEnd.difference(gridStart).inDays + 1;
+    final weekCount = (totalCells / 7).ceil().clamp(1, 6);
+
+    final Color glowBase = isDark ? brand : presentCol;
+    const weekdayHeaders = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    ({int assigned, int attended, int leave}) statsForDay(DateTime day) {
+      final k = dateKeyFn(day);
+      final dayCls = clsByDate[k] ?? const <ClassAttendanceRecord>[];
+      final scheduled = _classesForWeekday(day.weekday).length;
+      if (dayCls.isNotEmpty) {
+        final attended = dayCls
+            .where((c) => c.isPresent || (c.isCheckedIn && !c.isFlaggedShift))
+            .length;
+        final leave = dayCls.where((c) => c.isLeaveApproved).length;
+        final assigned = math.max(scheduled, dayCls.length);
+        return (assigned: assigned, attended: attended, leave: leave);
+      }
+      final daily = dailyByDate[k];
+      if (daily != null) {
+        final attended = daily.status == AttendanceStatus.present
+            ? math.max(1, daily.shiftsMarked > 0 ? daily.shiftsMarked : scheduled)
+            : 0;
+        final leave = daily.status == AttendanceStatus.leave ? math.max(1, scheduled) : 0;
+        final assigned = math.max(
+          scheduled,
+          daily.shiftsTotal > 0 ? daily.shiftsTotal : 1,
+        );
+        return (assigned: assigned, attended: attended, leave: leave);
+      }
+      return (assigned: scheduled, attended: 0, leave: 0);
+    }
+
+    final activeKey = _selectedHeatmapDateKey ?? dateKeyFn(todayDay);
+    DateTime? selectedDay;
+    for (int i = 0; i < totalCells; i++) {
+      final d = gridStart.add(Duration(days: i));
+      if (!d.isBefore(cutoffDay) && !d.isAfter(todayDay) && dateKeyFn(d) == activeKey) {
+        selectedDay = d;
+        break;
+      }
+    }
+    selectedDay ??= todayDay;
+    final selStats = statsForDay(selectedDay);
+    final selLabel =
+        '${selectedDay.day} ${monthNames[(selectedDay.month - 1).clamp(0, 11)]}: '
+        '${selStats.assigned == 0 ? "No shifts scheduled" : selStats.attended > 0 ? "${selStats.attended}/${selStats.assigned} attended" : selStats.leave > 0 ? "On leave" : "0/${selStats.assigned} attended"}';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Shift Heatmap',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: textDark),
+                ),
+              ),
+              Text(
+                'Brighter = more attended',
+                style: TextStyle(fontSize: 11, color: textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: weekdayHeaders
+                .map(
+                  (h) => Expanded(
+                    child: Center(
+                      child: Text(
+                        h,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: textMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 6),
+          for (int w = 0; w < weekCount; w++) ...[
+            if (w > 0) const SizedBox(height: 5),
+            Row(
+              children: List.generate(7, (wd) {
+                final d = gridStart.add(Duration(days: w * 7 + wd));
+                final inRange = !d.isBefore(cutoffDay) && !d.isAfter(todayDay);
+                if (!inRange) {
+                  return const Expanded(child: SizedBox(height: 30));
+                }
+
+                final k = dateKeyFn(d);
+                final st = statsForDay(d);
+                final isSelected = k == dateKeyFn(selectedDay!);
+                final double ratio = st.assigned > 0
+                    ? (st.attended / st.assigned).clamp(0.0, 1.0)
+                    : 0.0;
+
+                Color fill;
+                Color tileBorder;
+                Color numCol;
+                List<BoxShadow>? glow;
+
+                if (st.attended > 0) {
+                  final bool full = st.assigned <= 0 || st.attended >= st.assigned;
+                  final double fillAlpha = full
+                      ? (st.attended >= 2 ? 0.96 : 0.86)
+                      : (0.36 + 0.42 * ratio).clamp(0.36, 0.78);
+                  fill = glowBase.withValues(alpha: fillAlpha);
+                  tileBorder = glowBase;
+                  numCol = fillAlpha >= 0.6
+                      ? EditorialTokens.ctaFg(isDark || !isDark && fillAlpha > 0.7)
+                      : textDark;
+                  if (!isDark && fillAlpha >= 0.65) {
+                    numCol = Colors.white;
+                  }
+                  glow = [
+                    BoxShadow(
+                      color: glowBase.withValues(
+                        alpha: full
+                            ? (isDark ? 0.56 : 0.36)
+                            : (isDark ? 0.28 : 0.18),
+                      ),
+                      blurRadius: full ? (st.attended >= 2 ? 12 : 8) : 5,
+                      spreadRadius: full ? (st.attended >= 2 ? 1.5 : 0.5) : 0,
+                    ),
+                  ];
+                } else if (st.leave > 0) {
+                  fill = leaveCol.withValues(alpha: isDark ? 0.24 : 0.18);
+                  tileBorder = leaveCol.withValues(alpha: 0.65);
+                  numCol = textDark;
+                } else if (st.assigned > 0) {
+                  fill = absentCol.withValues(alpha: isDark ? 0.16 : 0.10);
+                  tileBorder = absentCol.withValues(alpha: 0.42);
+                  numCol = textSub;
+                } else {
+                  fill = EditorialTokens.surfaceMuted(isDark);
+                  tileBorder = cardBorder.withValues(alpha: 0.55);
+                  numCol = textMuted;
+                }
+
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedHeatmapDateKey = k),
+                      child: AnimatedContainer(
+                        duration: _reducedMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: fill,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: isSelected ? textDark : tileBorder,
+                            width: isSelected ? 1.8 : 1.0,
+                          ),
+                          boxShadow: glow,
+                        ),
+                        child: Text(
+                          '${d.day}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: st.attended > 0 ? FontWeight.w800 : FontWeight.w600,
+                            color: numCol,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  selLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: textSub,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Less', style: TextStyle(fontSize: 10, color: textMuted)),
+                  const SizedBox(width: 4),
+                  for (final alpha in [0.14, 0.42, 0.72, 0.96])
+                    Container(
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsets.only(right: 3),
+                      decoration: BoxDecoration(
+                        color: glowBase.withValues(alpha: alpha),
+                        borderRadius: BorderRadius.circular(2.5),
+                      ),
+                    ),
+                  const SizedBox(width: 2),
+                  Text('Brighter', style: TextStyle(fontSize: 10, color: textMuted)),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

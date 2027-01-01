@@ -74,29 +74,78 @@ export default async function handler(request) {
     return jsonWithCors({ ok: false, code: 'unauthorized' }, 401);
   }
 
+  const clientSub = body?.subscription && typeof body.subscription === 'object'
+    ? {
+        id: 'client-direct',
+        provider: 'webpush',
+        endpoint: String(body.subscription.endpoint || '').trim(),
+        device_token: null,
+        p256dh: String(body.subscription.p256dh || '').trim(),
+        auth: String(body.subscription.auth || '').trim(),
+        platform: String(body.subscription.platform || 'web_browser').trim(),
+      }
+    : null;
+  const hasValidClientSub = Boolean(
+    clientSub &&
+      clientSub.endpoint.startsWith('https://') &&
+      clientSub.p256dh &&
+      clientSub.auth,
+  );
+
   let subs = [];
+  let subsQueryErrorStatus = 0;
   try {
-    const subsRes = await fetch(
+    let subsRes = await fetch(
       `${supabaseUrl}/rest/v1/push_subscriptions?user_id=eq.${encodeURIComponent(userId)}&enabled=eq.true&select=id,provider,endpoint,device_token,p256dh,auth,platform`,
       { method: 'GET', headers: userHeaders },
     );
     if (!subsRes.ok) {
-      return jsonWithCors({ ok: false, code: 'subs_query_failed', status: subsRes.status }, 502);
+      subsRes = await fetch(
+        `${supabaseUrl}/rest/v1/push_subscriptions?user_id=eq.${encodeURIComponent(userId)}&enabled=eq.true&select=id,endpoint,p256dh,auth,platform`,
+        { method: 'GET', headers: userHeaders },
+      );
     }
-    const rawSubs = await subsRes.json();
-    subs = Array.isArray(rawSubs) ? rawSubs : [];
+    if (!subsRes.ok) {
+      subsQueryErrorStatus = subsRes.status;
+    } else {
+      const rawSubs = await subsRes.json();
+      subs = Array.isArray(rawSubs) ? rawSubs : [];
+    }
   } catch {
-    return jsonWithCors({ ok: false, code: 'subs_network_error' }, 502);
+    subsQueryErrorStatus = 502;
   }
 
-  if (targetEndpoint) {
+  if (targetEndpoint && subs.length > 0) {
     const matching = subs.filter((s) => s.endpoint === targetEndpoint);
     if (matching.length > 0) {
       subs = matching;
     }
   }
 
+  if (subs.length === 0 && hasValidClientSub) {
+    // Fallback to the authenticated caller's live Web Push browser subscription,
+    // and best-effort persist it if the table exists.
+    subs = [clientSub];
+    fetch(`${supabaseUrl}/rest/v1/rpc/upsert_push_subscription`, {
+      method: 'POST',
+      headers: userHeaders,
+      body: JSON.stringify({
+        p_endpoint: clientSub.endpoint,
+        p_p256dh: clientSub.p256dh,
+        p_auth: clientSub.auth,
+        p_platform: clientSub.platform,
+        p_timezone: 'Asia/Kolkata',
+      }),
+    }).catch(() => {});
+  }
+
   if (subs.length === 0) {
+    if (subsQueryErrorStatus > 0) {
+      return jsonWithCors(
+        { ok: false, code: 'subs_query_failed', status: subsQueryErrorStatus },
+        502,
+      );
+    }
     return jsonWithCors({
       ok: false,
       code: 'no_subscriptions',

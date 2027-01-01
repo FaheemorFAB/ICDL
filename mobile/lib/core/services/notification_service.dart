@@ -464,11 +464,14 @@ class NotificationService {
         message: 'Browser notifications are blocked. Allow Notifications in site settings first.',
       );
     }
-    if (!subRes.pushSubscribed || !subRes.serverSaved) {
+
+    final existingSub = await getExistingWebPushSubscription() ??
+        await subscribeWebPush(webPushVapidPublicKey);
+    if (!subRes.pushSubscribed && existingSub == null) {
       return const ClosedAppPushTestResult(
         ok: false,
         code: 'subscription_missing',
-        message: 'Could not register browser push subscription. Reload HTTPS PWA and try again.',
+        message: 'Could not create browser push subscription. Reload HTTPS PWA and try again.',
       );
     }
 
@@ -481,7 +484,6 @@ class NotificationService {
       );
     }
 
-    final existingSub = await getExistingWebPushSubscription();
     final host = Uri.base.host.toLowerCase();
     final endpointUri = host.endsWith('netlify.app')
         ? Uri.base.resolve('/.netlify/functions/send-test-push')
@@ -497,6 +499,14 @@ class NotificationService {
             },
             body: jsonEncode(<String, dynamic>{
               if (existingSub != null) 'endpoint': existingSub.endpoint,
+              if (existingSub != null)
+                'subscription': <String, dynamic>{
+                  'endpoint': existingSub.endpoint,
+                  'p256dh': existingSub.p256dh,
+                  'auth': existingSub.auth,
+                  'platform':
+                      defaultTargetPlatform == TargetPlatform.iOS ? 'ios_pwa' : 'web_browser',
+                },
             }),
           )
           .timeout(const Duration(seconds: 12));

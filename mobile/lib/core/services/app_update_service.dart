@@ -9,8 +9,8 @@ import '../widgets/editorial_ui.dart';
 import 'supabase_service.dart';
 
 class AppReleaseInfo {
-  static const int currentBuild = 2;
-  static const String currentVersion = '1.1.0';
+  static const int currentBuild = 3;
+  static const String currentVersion = '1.1.1';
   static const String portalOrigin = 'https://icdl-attendance-portal.netlify.app';
   static const String fallbackApkUrl =
       'https://github.com/FaheemorFAB/ICDL/releases/latest/download/ICDL.apk';

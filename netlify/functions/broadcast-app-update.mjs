@@ -102,10 +102,16 @@ export default async function handler(request) {
     return jsonWithCors({ ok: false, code: 'invalid_payload', message: 'Title and message are required.' }, 400);
   }
 
-  const subsRes = await fetch(
+  let subsRes = await fetch(
     `${supabaseUrl}/rest/v1/push_subscriptions?enabled=eq.true&select=id,provider,endpoint,device_token,p256dh,auth,user_id,platform`,
     { method: 'GET', headers: readHeaders },
   );
+  if (!subsRes.ok) {
+    subsRes = await fetch(
+      `${supabaseUrl}/rest/v1/push_subscriptions?enabled=eq.true&select=id,endpoint,p256dh,auth,user_id,platform`,
+      { method: 'GET', headers: readHeaders },
+    );
+  }
   if (!subsRes.ok) {
     return jsonWithCors({ ok: false, code: 'subs_query_failed', status: subsRes.status }, 502);
   }
